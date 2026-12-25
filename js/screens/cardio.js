@@ -158,7 +158,7 @@ export function createCardioScreen(app, { routineId }) {
     savedMinutes.hidden = !done;
     actions.hidden = done;
     finished.hidden = !done;
-    grayButton.textContent = status === 'ready' ? 'Apuntar' : 'Terminar';
+    grayButton.textContent = status === 'ready' ? 'Completar' : 'Terminar';
     orangeButton.textContent = { ready: 'Empezar', running: 'Pausar', paused: 'Seguir', done: '' }[status];
     paintTime(false);
     ring.label(ringText());
