@@ -90,10 +90,10 @@
   padding: 0 var(--s-2) var(--s-2);
 }
 .cardio-action {
-  width: 84px;
-  height: 84px;
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
-  font: 600 16px/20px var(--font);
+  font: 600 15px/20px var(--font);
   letter-spacing: var(--tr-callout);
 }
 .cardio-gray {
