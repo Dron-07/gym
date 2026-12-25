@@ -1,6 +1,11 @@
 import { addDays, weekStartISO, isISODate, clamp, round2, uid, RANGES } from './util.js';
 // (propuesta) Valores por defecto no confirmados por el usuario: cámbialos aquí.
-export const CONFIG = { WEEKLY_GOAL_DEFAULT: 3, REP_CAP_DEFAULT: 10, STAGNATION_SESSIONS: 3, KG_STEPS: [1, 2, 2.5, 5, 10], KG_MAX: 999, REPS_MAX: 100, DEFAULT_KG: 0, DEFAULT_REPS: 8 };
+export const CONFIG = { WEEKLY_GOAL_DEFAULT: 3, REP_CAP_DEFAULT: 10, STAGNATION_SESSIONS: 3, KG_STEPS: [1, 2, 2.5, 5, 10], KG_MAX: 999, REPS_MAX: 100, DEFAULT_KG: 0, DEFAULT_REPS: 8,
+  CARDIO_MIN: 5,
+  CARDIO_MAX: 120,
+  CARDIO_STEP: 5,
+  CARDIO_MINUTES_DEFAULT: 15
+};
 const better = (a, b) => a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
 const renumber = (s, r) => s.exercises.filter(e => e.routineId === r).sort((a, b) => a.order - b.order).forEach((e, i) => { e.order = i; });
 const maxOrder = (s, r, except) => Math.max(-1, ...s.exercises.filter(e => e.routineId === r && e !== except).map(e => e.order));
@@ -63,3 +68,61 @@ export function reorderExercises(s, r, ids) { const active = routineExercises(s,
 export function setWeeklyGoal(s, n) { if (Number.isFinite(n)) s.settings.weeklyGoal = clamp(Math.round(n), 1, 7); return s; }
 /** Cambia el rango de la gráfica. */
 export function setChartRange(s, range) { if (RANGES.includes(range)) s.settings.chartRange = range; return s; }
+
+// ---------------------------------------------------------------- Cardio opcional
+
+/** Tipos de cardio disponibles, en orden de presentación. */
+export const CARDIO_TYPES = [
+  { id: 'caminar', name: 'Caminar', icon: 'cardio-walk' },
+  { id: 'correr', name: 'Correr', icon: 'cardio-run' },
+  { id: 'bici', name: 'Bici', icon: 'cardio-bike' },
+  { id: 'eliptica', name: 'Elíptica', icon: 'cardio-elliptical' },
+  { id: 'otro', name: 'Otro', icon: 'cardio-other' }
+];
+
+const isCardioType = (id) => CARDIO_TYPES.some((t) => t.id === id);
+
+/** Busca un tipo de cardio; si no existe, devuelve Caminar. */
+export function cardioType(id) {
+  return CARDIO_TYPES.find((t) => t.id === id) ?? CARDIO_TYPES[0];
+}
+
+/** Busca el cardio de una fecha. */
+export function cardioOn(s, date) {
+  return s.cardio.find((c) => c.date === date) ?? null;
+}
+
+/** Guarda o sustituye el cardio de una fecha y devuelve el registro. */
+export function saveCardio(s, { date, type, minutes, now = Date.now() }) {
+  if (!isISODate(date)) throw new Error('Fecha no válida.');
+  if (!isCardioType(type)) throw new Error('Tipo de cardio no válido.');
+  if (!Number.isFinite(minutes)) throw new Error('Minutos no válidos.');
+  const record = {
+    date,
+    type,
+    minutes: clamp(Math.round(minutes), 1, CONFIG.CARDIO_MAX),
+    savedAt: now
+  };
+  deleteCardio(s, date);
+  s.cardio.push(record);
+  s.cardio.sort((a, b) => a.date.localeCompare(b.date));
+  return record;
+}
+
+/** Elimina el cardio de una fecha. */
+export function deleteCardio(s, date) {
+  s.cardio = s.cardio.filter((c) => c.date !== date);
+  return s;
+}
+
+/** Cambia los ajustes de cardio, ignorando los valores no válidos. */
+export function setCardioSettings(s, patch) {
+  const { enabled, type, minutes } = patch ?? {};
+  const settings = s.settings.cardio;
+  if (typeof enabled === 'boolean') settings.enabled = enabled;
+  if (isCardioType(type)) settings.type = type;
+  if (Number.isFinite(minutes)) {
+    settings.minutes = clamp(Math.round(minutes), CONFIG.CARDIO_MIN, CONFIG.CARDIO_MAX);
+  }
+  return s;
+}

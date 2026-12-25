@@ -1,10 +1,86 @@
-import { routineExercises, setWeeklyGoal } from '../logic.js';
+import { CONFIG, CARDIO_TYPES, cardioType, routineExercises, setCardioSettings, setWeeklyGoal } from '../logic.js';
 import { exportBackup, importBackup } from '../backup.js';
 import { icon } from '../icons.js';
 import { haptic } from '../haptics.js';
-import { h, navBar, glassButton, largeTitle, listGroup, listRow, compactStepper, scrollEdge, toast } from '../ui.js';
+import { h, navBar, glassButton, largeTitle, listGroup, listRow, compactStepper, presentSheet, scrollEdge, toast } from '../ui.js';
 import { createRoutineEditorScreen } from './routine-editor.js';
 import { createRecordScreen } from './record.js';
+
+const leadingIcon = (name) => h('span', { class: 'leading-icon' }, icon(name, 22));
+
+/** Guarda un cambio en los ajustes de cardio. */
+function saveCardioSettings(app, patch) {
+  setCardioSettings(app.state, patch);
+  app.commit();
+}
+
+/** Hoja para elegir el tipo de cardio. */
+function openCardioTypeSheet(app, onPick) {
+  let sheet = null;
+  const pick = (id) => {
+    saveCardioSettings(app, { type: id });
+    haptic('light');
+    sheet.close();
+    onPick();
+  };
+  const rows = CARDIO_TYPES.map((type) => listRow({
+    leading: leadingIcon(type.icon),
+    title: type.name,
+    trailing: type.id === app.state.settings.cardio.type ? 'check' : null,
+    onTap: () => pick(type.id)
+  }));
+  sheet = presentSheet({ title: 'Tipo de cardio', content: listGroup({ rows }) });
+}
+
+/** Grupo «Cardio». Se actualiza sin volver a montar la pantalla. */
+function cardioGroup(app) {
+  const settings = () => app.state.settings.cardio;
+  const enabledSwitch = h('input', { class: 'ios-switch', attrs: { type: 'checkbox', role: 'switch', 'aria-label': 'Cardio al terminar' } });
+  enabledSwitch.checked = settings().enabled;
+
+  const typeName = () => cardioType(settings().type).name;
+  const typeRow = listRow({
+    title: 'Tipo',
+    value: typeName(),
+    trailing: 'chevron',
+    onTap: () => openCardioTypeSheet(app, updateType)
+  });
+  const updateType = () => {
+    typeRow.querySelector('.row-value').textContent = typeName();
+  };
+
+  const duration = compactStepper({
+    value: settings().minutes,
+    step: CONFIG.CARDIO_STEP,
+    min: CONFIG.CARDIO_MIN,
+    max: CONFIG.CARDIO_MAX,
+    format: (value) => `${value} min`,
+    ariaName: 'duración del cardio',
+    onChange: (value) => saveCardioSettings(app, { minutes: value })
+  });
+  const durationRow = listRow({ title: 'Duración', trailing: duration.el });
+
+  const updateVisibility = () => {
+    typeRow.hidden = !settings().enabled;
+    durationRow.hidden = !settings().enabled;
+  };
+  enabledSwitch.addEventListener('change', () => {
+    saveCardioSettings(app, { enabled: enabledSwitch.checked });
+    haptic('light');
+    updateVisibility();
+  });
+  updateVisibility();
+
+  return listGroup({
+    header: 'Cardio',
+    footer: 'Opcional: aparece al terminar una rutina y no cuenta para la racha.',
+    rows: [
+      listRow({ title: 'Cardio al terminar', trailing: enabledSwitch }),
+      typeRow,
+      durationRow
+    ]
+  });
+}
 
 /** Crea la pantalla de ajustes. */
 export function createSettingsScreen(app) {
@@ -45,7 +121,6 @@ export function createSettingsScreen(app) {
       app.commit();
       haptic('light');
     });
-    const leadingIcon = (name) => h('span', { class: 'leading-icon' }, icon(name, 22));
     scroll.replaceChildren(
       largeTitle('Ajustes'),
       listGroup({ header: 'Rutinas', rows: routines }),
@@ -57,6 +132,7 @@ export function createSettingsScreen(app) {
           listRow({ title: 'Pasar al siguiente al guardar', trailing: autoSwitch }),
         ]
       }),
+      cardioGroup(app),
       listGroup({
         header: 'Registros',
         rows: [listRow({

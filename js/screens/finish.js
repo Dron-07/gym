@@ -1,8 +1,46 @@
-import { h, navBar, glassButton, listGroup, listRow, pillButton, toast, prefersReducedMotion, scrollEdge } from '../ui.js';
+import { h, pressable, navBar, glassButton, listGroup, listRow, pillButton, toast, prefersReducedMotion, scrollEdge } from '../ui.js';
 import { icon } from '../icons.js';
 import { haptic } from '../haptics.js';
 import { formatSet } from '../util.js';
-import { getRoutine, routineExercises, logOn } from '../logic.js';
+import { getRoutine, routineExercises, logOn, cardioOn, cardioType } from '../logic.js';
+import { loadRun, remainingOf, formatClock } from '../cardio-timer.js';
+import { createCardioScreen } from './cardio.js';
+
+/** Icono y texto del botón de cardio según lo que haya hoy. */
+function cardioPillContent(app) {
+  const today = app.today();
+  const now = Date.now();
+  const run = loadRun(today, now);
+  if (run) {
+    const clock = formatClock(remainingOf(run, now));
+    return { iconName: cardioType(run.type).icon, text: `Seguir cardio · ${clock}` };
+  }
+  const done = cardioOn(app.state, today);
+  if (done) {
+    return { iconName: 'check', text: `Cardio hecho · ${done.minutes} min` };
+  }
+  const { type, minutes } = app.state.settings.cardio;
+  return { iconName: cardioType(type).icon, text: `Cardio · ${minutes} min` };
+}
+
+/** Botón pequeño de cardio. `refresh` lo pone al día. */
+function createCardioPill(app, routineId) {
+  const open = () => {
+    haptic('light');
+    app.nav.push(createCardioScreen(app, { routineId }));
+  };
+  const button = pressable(h('button', { class: 'cardio-pill', attrs: { type: 'button' }, onClick: open }));
+  const el = h('div', { class: 'cardio-pill-wrap' }, button);
+  const refresh = () => {
+    const { enabled } = app.state.settings.cardio;
+    el.hidden = !enabled;
+    if (!enabled) return;
+    const { iconName, text } = cardioPillContent(app);
+    button.replaceChildren(icon(iconName, 18), h('span', { text }));
+  };
+  refresh();
+  return { el, refresh };
+}
 
 /** Crea el resumen de la rutina. */
 export function createFinishScreen(app, { routineId, onPick }) {
@@ -43,9 +81,11 @@ export function createFinishScreen(app, { routineId, onPick }) {
   scroll.append(h('div', { class: 'finish-hero' }, h('div', { class: 'finish-ring' }, svg, h('div', { class: 'finish-ring-center' }, done === total ? icon('check', 30) : `${done}/${total}`)), h('h1', { class: 'finish-title' }, routine.name), h('p', { class: 'finish-subtitle' }, `${done} de ${total} apuntados hoy`)));
   if (saved.length) scroll.append(listGroup({ header: 'Guardados', rows: saved }));
   if (pending.length) scroll.append(listGroup({ header: 'Pendientes', rows: pending }));
-  scroll.append(h('div', { class: 'finish-actions' }, pillButton({ text: 'Terminar', onTap: () => { haptic('success'); if (done === total) toast('Rutina completada'); app.nav.popToRoot(); } })));
+  const cardio = createCardioPill(app, routineId);
+  scroll.append(h('div', { class: 'finish-actions' }, cardio.el, pillButton({ text: 'Terminar', onTap: () => { haptic('success'); if (done === total) toast('Rutina completada'); app.nav.popToRoot(); } })));
   el.append(navBar({ left: [glassButton({ icon: 'chevron-left', label: 'Volver', onTap: () => app.nav.pop() })] }), scroll);
   scrollEdge(scroll, el);
+  const unsubscribe = app.on('change', cardio.refresh);
   let first = true;
-  return { el, onShow() { if (first && !prefersReducedMotion()) progress.animate([{ strokeDashoffset: circumference }, { strokeDashoffset: offset }], { duration: 800, easing: getComputedStyle(el).getPropertyValue('--spring-snappy').trim() }); first = false; } };
+  return { el, destroy: unsubscribe, onShow() { cardio.refresh(); if (first && !prefersReducedMotion()) progress.animate([{ strokeDashoffset: circumference }, { strokeDashoffset: offset }], { duration: 800, easing: getComputedStyle(el).getPropertyValue('--spring-snappy').trim() }); first = false; } };
 }

@@ -49,6 +49,15 @@ const ICONS = {
     { tag: 'rect', attrs: { x: 3, y: 4.5, width: 18, height: 16.5, rx: 3 } },
     path('M3 10h18M8 2.5v4M16 2.5v4'),
   ],
+  // Cardio. walk, run, bike y other son de Tabler Icons (MIT), © Paweł Kuna.
+  'cardio-walk': [circle(13, 4, 1), path('M7 21l3-4M16 21l-2-4-3-3 1-6M6 12l2-3 4-1 3 3 3 1')],
+  'cardio-run': [circle(13, 4, 1), path('M4 17l5 1 .75-1.5M15 21v-4l-4-3 1-6M7 12V9l5-1 3 3 3 1')],
+  'cardio-bike': [circle(5, 18, 3), circle(19, 18, 3), circle(17, 5, 1), path('M12 19v-4l-3-3 5-4 2 3h3')],
+  'cardio-elliptical': [circle(9, 4, 1), path('M9 8v5l3.5 2-.5 3M9 13l-3 2.5V18M9 8.5l3 2.5h4.5M18 6l-2.5 12M4 21h16')],
+  'cardio-other': [
+    path('M19.5 13.572l-7.5 7.428l-2.896 -2.868m-6.117 -8.104a5 5 0 0 1 9.013 -3.022a5 5 0 1 1 7.5 6.572'),
+    path('M3 13h2l2 3l2 -6l1 3h3'),
+  ],
 };
 
 /**

@@ -4,6 +4,11 @@ import { Navigator } from './nav.js';
 import { toast } from './ui.js';
 import { todayISO } from './util.js';
 import { createHomeScreen } from './screens/home.js';
+import { createFinishScreen } from './screens/finish.js';
+import { createCardioScreen } from './screens/cardio.js';
+import { createExerciseScreen } from './screens/exercise.js';
+import { getRoutine } from './logic.js';
+import { loadRun } from './cardio-timer.js';
 
 const listeners = new Map();
 
@@ -46,6 +51,19 @@ app.state = load();
 requestPersistence();
 app.nav = new Navigator(document.getElementById('app'));
 app.nav.setRoot(createHomeScreen(app));
+resumeCardio();
+
+/** Si la app se recargó con el cronómetro en marcha, vuelve a la pantalla de cardio. */
+function resumeCardio() {
+  const run = loadRun(app.today(), Date.now());
+  if (!run || run.startedAt === null) return;
+  if (!app.state.settings.cardio.enabled) return;
+  const { routineId } = run;
+  if (!getRoutine(app.state, routineId)) return;
+  const onPick = (index) => app.nav.push(createExerciseScreen(app, { routineId, index }));
+  app.nav.push(createFinishScreen(app, { routineId, onPick }), { animated: false });
+  app.nav.push(createCardioScreen(app, { routineId }), { animated: false });
+}
 
 // La app puede quedar abierta pasada la medianoche: al volver, se refresca.
 document.addEventListener('visibilitychange', () => {

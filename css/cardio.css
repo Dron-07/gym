@@ -1,0 +1,159 @@
+/* cardio.css — pantalla de cardio y botón de Fin de rutina (CONTRATO §13). */
+
+:root {
+  --timer: #FF9230;      /* naranja del sistema de Apple en oscuro */
+  --timer-bg: #3A2410;
+}
+
+/* ---- Estructura: ocupa la pantalla sin desplazarse ---- */
+.cardio-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(env(safe-area-inset-top) + 60px);
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--s-4));
+}
+.cardio-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-6);
+}
+
+/* ---- Anillo ---- */
+.cardio-ring {
+  position: relative;
+  flex: none;
+  width: min(280px, 74vw);
+  aspect-ratio: 1;
+}
+.cardio-ring-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.cardio-track { stroke: var(--fill-3); }
+.cardio-progress {
+  stroke: var(--timer);
+  stroke-linecap: round;
+}
+.cardio-progress.is-smooth { transition: stroke-dashoffset 250ms linear; }
+
+.cardio-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+}
+.cardio-clock {
+  font: 500 64px/72px var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  color: var(--label);
+}
+.cardio-screen[data-status="paused"] .cardio-clock { color: var(--label-2); }
+.cardio-goal,
+.cardio-saved {
+  font: var(--t-body);
+  letter-spacing: var(--tr-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+/* Colgado bajo el reloj: así el tiempo queda en el centro exacto del anillo. */
+.cardio-goal {
+  position: absolute;
+  top: calc(50% + 40px);
+}
+/* Antes de empezar, los minutos solo se leen en el reloj (sin repetirlos). */
+.cardio-screen[data-status="ready"] .cardio-goal,
+.cardio-slot .cs-value { display: none; }
+.cardio-check { color: var(--timer); }
+
+/* Hueco fijo para el stepper: el anillo no salta al cambiar de estado. */
+.cardio-slot {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- Botones ---- */
+.cardio-dock {
+  flex: none;
+  height: 112px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 var(--page-x);
+}
+.cardio-actions {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 var(--s-2) var(--s-2);
+}
+.cardio-action {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  font: 600 16px/20px var(--font);
+  letter-spacing: var(--tr-callout);
+}
+.cardio-gray {
+  background: var(--bg-2);
+  color: var(--label);
+}
+.cardio-orange {
+  background: var(--timer-bg);
+  color: var(--timer);
+}
+.cardio-finished {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+}
+.cardio-remove {
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0 var(--s-4);
+  font: var(--t-body);
+  letter-spacing: var(--tr-body);
+  color: var(--label-2);
+}
+
+/* ---- Botón pequeño de Fin de rutina ---- */
+.cardio-pill-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+.cardio-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--timer-bg);
+  color: var(--timer);
+  font: 600 15px/20px var(--font);
+}
+.cardio-pill::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardio-progress.is-smooth { transition: none; }
+}

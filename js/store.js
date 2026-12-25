@@ -1,5 +1,5 @@
 import { RANGES, clamp, round2, isISODate } from './util.js';
-import { CONFIG } from './logic.js';
+import { CONFIG, CARDIO_TYPES, setCardioSettings } from './logic.js';
 const NOTE_MAX = 500;
 export const STORAGE_KEY = 'gymlog:v1';
 export const ROUTINES = [
@@ -13,8 +13,41 @@ const initial = [
   [['sentadilla', 'Sentadilla', 2.5], ['prensa', 'Prensa', 10], ['peso-muerto-rumano', 'Peso muerto rumano', 5], ['curl-femoral', 'Curl femoral', 5], ['gemelos', 'Gemelos en máquina', 5]]
 ];
 const routines = () => ROUTINES.map(r => ({ ...r }));
+/** Ajustes de cardio por defecto. */
+function defaultCardioSettings() {
+  return { enabled: true, type: 'caminar', minutes: CONFIG.CARDIO_MINUTES_DEFAULT };
+}
+
+/** Normaliza un registro de cardio; devuelve null si no es válido. */
+function normalizeCardio(c) {
+  if (!c || typeof c !== 'object') return null;
+  if (!isISODate(c.date)) return null;
+  if (!CARDIO_TYPES.some((t) => t.id === c.type)) return null;
+  if (!Number.isFinite(c.minutes)) return null;
+  const minutes = Math.round(c.minutes);
+  if (minutes < 1 || minutes > CONFIG.CARDIO_MAX) return null;
+  return {
+    date: c.date,
+    type: c.type,
+    minutes,
+    savedAt: Number.isFinite(c.savedAt) ? c.savedAt : 0
+  };
+}
+
+/** Deja un registro de cardio por fecha (el más reciente), ordenados. */
+function normalizeCardioList(list) {
+  const byDate = new Map();
+  for (const raw of Array.isArray(list) ? list : []) {
+    const item = normalizeCardio(raw);
+    if (!item) continue;
+    const previous = byDate.get(item.date);
+    if (!previous || item.savedAt >= previous.savedAt) byDate.set(item.date, item);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /** Crea el estado inicial. */
-export function defaultState() { return { schema: 1, settings: { weeklyGoal: 3, chartRange: '3M', autoAdvance: true }, routines: routines(), exercises: initial.flatMap((group, i) => group.map(([id, name, step], order) => ({ id, name, routineId: ROUTINES[i].id, order, step, repCap: 10, archived: false, note: '' }))), logs: [] }; }
+export function defaultState() { return { schema: 1, settings: { weeklyGoal: 3, chartRange: '3M', autoAdvance: true, cardio: defaultCardioSettings() }, routines: routines(), exercises: initial.flatMap((group, i) => group.map(([id, name, step], order) => ({ id, name, routineId: ROUTINES[i].id, order, step, repCap: 10, archived: false, note: '' }))), logs: [], cardio: [] }; }
 /** Valida y normaliza un estado sin modificarlo. */
 export function normalize(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('Archivo no válido: no contiene datos.');
@@ -22,12 +55,14 @@ export function normalize(raw) {
   if (!Array.isArray(raw.exercises)) throw new Error('Archivo no válido: faltan los ejercicios.');
   if (!Array.isArray(raw.logs)) throw new Error('Archivo no válido: faltan los registros.');
   const settings = { weeklyGoal: Number.isFinite(raw.settings?.weeklyGoal) ? clamp(Math.round(raw.settings.weeklyGoal), 1, 7) : 3, chartRange: RANGES.includes(raw.settings?.chartRange) ? raw.settings.chartRange : '3M', autoAdvance: raw.settings?.autoAdvance !== false };
+  settings.cardio = defaultCardioSettings();
+  setCardioSettings({ settings }, raw.settings?.cardio);
   const ids = new Set(), exercises = [];
   raw.exercises.forEach((e, i) => { if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !e.id || ids.has(e.id) || typeof e.name !== 'string' || !e.name.trim() || !ROUTINES.some(r => r.id === e.routineId)) return; ids.add(e.id); exercises.push({ id: e.id, name: e.name.trim(), routineId: e.routineId, order: Number.isFinite(e.order) ? e.order : i, step: CONFIG.KG_STEPS.includes(e.step) ? e.step : 2.5, repCap: Number.isFinite(e.repCap) ? clamp(Math.round(e.repCap), 1, 100) : 10, archived: e.archived === true, note: typeof e.note === 'string' ? e.note.slice(0, NOTE_MAX) : '' }); });
   for (const r of ROUTINES) exercises.filter(e => e.routineId === r.id).sort((a, b) => a.order - b.order).forEach((e, i) => { e.order = i; });
   const logs = new Map();
   for (const l of raw.logs) { if (!l || typeof l !== 'object' || !ids.has(l.exerciseId) || !isISODate(l.date) || !Number.isFinite(l.kg) || l.kg < 0 || l.kg > CONFIG.KG_MAX || !Number.isFinite(l.reps) || Math.round(l.reps) < 1 || Math.round(l.reps) > CONFIG.REPS_MAX) continue; const item = { exerciseId: l.exerciseId, date: l.date, kg: round2(l.kg), reps: Math.round(l.reps), savedAt: Number.isFinite(l.savedAt) ? l.savedAt : 0 }, key = JSON.stringify([l.exerciseId, l.date]), previous = logs.get(key); if (!previous || item.savedAt >= previous.savedAt) logs.set(key, item); }
-  return { schema: 1, settings, routines: routines(), exercises, logs: [...logs.values()].sort((a, b) => a.date.localeCompare(b.date) || a.exerciseId.localeCompare(b.exerciseId)) };
+  return { schema: 1, settings, routines: routines(), exercises, logs: [...logs.values()].sort((a, b) => a.date.localeCompare(b.date) || a.exerciseId.localeCompare(b.exerciseId)), cardio: normalizeCardioList(raw.cardio) };
 }
 /** Carga el estado local. */
 export function load() { if (typeof localStorage === 'undefined') return defaultState(); const text = localStorage.getItem(STORAGE_KEY); if (text === null) return defaultState(); try { return normalize(JSON.parse(text)); } catch { try { localStorage.setItem(STORAGE_KEY + ':corrupt:' + Date.now(), text); } catch {} return defaultState(); } }
