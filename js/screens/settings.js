@@ -5,6 +5,7 @@ import { haptic } from '../haptics.js';
 import { h, navBar, glassButton, largeTitle, listGroup, listRow, compactStepper, presentSheet, scrollEdge, toast } from '../ui.js';
 import { createRoutineEditorScreen } from './routine-editor.js';
 import { createRecordScreen } from './record.js';
+import { createCalendarScreen } from './calendar.js';
 
 const leadingIcon = (name) => h('span', { class: 'leading-icon' }, icon(name, 22));
 
@@ -135,12 +136,20 @@ export function createSettingsScreen(app) {
       cardioGroup(app),
       listGroup({
         header: 'Registros',
-        rows: [listRow({
-          leading: leadingIcon('calendar'),
-          title: 'Añadir o corregir un registro',
-          trailing: 'chevron',
-          onTap: () => app.nav.push(createRecordScreen(app, {}))
-        })]
+        rows: [
+          listRow({
+            leading: leadingIcon('calendar'),
+            title: 'Calendario',
+            trailing: 'chevron',
+            onTap: () => app.nav.push(createCalendarScreen(app))
+          }),
+          listRow({
+            leading: leadingIcon('pencil'),
+            title: 'Añadir o corregir un registro',
+            trailing: 'chevron',
+            onTap: () => app.nav.push(createRecordScreen(app, {}))
+          })
+        ]
       }),
       listGroup({
         header: 'Copia de seguridad',

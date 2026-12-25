@@ -1,0 +1,118 @@
+/* calendar.css — calendario de entrenos (CONTRATO §14). */
+
+/* ---- Cabecera ---- */
+.calendar-head { padding: var(--s-1) var(--page-x) var(--s-4); }
+.calendar-title { font: var(--t-largetitle); letter-spacing: var(--tr-largetitle); }
+.calendar-summary {
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Rejilla ---- */
+.calendar-initials,
+.calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.calendar-initials {
+  padding: 0 var(--page-x) var(--s-2);
+  font: 600 12px/16px var(--font);
+  text-align: center;
+  color: var(--label-2);
+}
+.calendar-pager {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.calendar-page { padding: 0 var(--page-x); }
+.calendar-page.is-leaving {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.calendar-week { border-top: 0.5px solid var(--separator); }
+
+/* ---- Día ---- */
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 58px;
+}
+.calendar-number {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font: 400 20px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.calendar-day[aria-current="date"] .calendar-number {
+  font-weight: 700;
+  background: var(--fill-3);
+}
+.calendar-day[aria-pressed="true"] .calendar-number {
+  font-weight: 600;
+  background: var(--tint);
+  color: var(--on-tint);
+}
+.calendar-day:disabled {
+  color: var(--label-4);
+  /* Así un deslizamiento que empiece en un día futuro también llega a la rejilla. */
+  pointer-events: none;
+}
+
+/* ---- Puntos ---- */
+.calendar-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 7px;
+}
+.calendar-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.calendar-dot.is-cardio {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--timer);
+}
+
+/* ---- Leyenda ---- */
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-1) var(--s-4);
+  padding: var(--s-3) var(--page-x) var(--s-6);
+  font: var(--t-caption1);
+  color: var(--label-2);
+}
+.calendar-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- Detalle del día ---- */
+.calendar-date {
+  padding: 0 var(--page-x) var(--s-4);
+  font: var(--t-title3);
+  letter-spacing: var(--tr-title3);
+}
+.calendar-empty {
+  padding: var(--s-4) var(--page-x);
+  text-align: center;
+  color: var(--label-2);
+}
+.calendar-screen .leading-icon { color: var(--timer); }

@@ -45,6 +45,8 @@ const ICONS = {
   // Exportar e importar: misma caja abierta y misma flecha; solo cambia la punta.
   share: [path('M8.5 9.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2h-1.5'), path('M12 3v11.5M8.75 6.25 12 3l3.25 3.25')],
   import: [path('M8.5 9.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2h-1.5'), path('M12 3v11.5M8.75 11.25 12 14.5l3.25-3.25')],
+  // Tabler Icons (MIT).
+  pencil: [path('M4 20h4l10.5-10.5a2.828 2.828 0 1 0-4-4L4 16v4M13.5 6.5l4 4')],
   calendar: [
     { tag: 'rect', attrs: { x: 3, y: 4.5, width: 18, height: 16.5, rx: 3 } },
     path('M3 10h18M8 2.5v4M16 2.5v4'),

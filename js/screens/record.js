@@ -4,10 +4,10 @@ import { haptic } from '../haptics.js';
 import { icon } from '../icons.js';
 import { h, navBar, glassButton, largeTitle, listGroup, listRow, bigStepper, pillButton, scrollEdge, emptyState, alertDialog, toast } from '../ui.js';
 
-/** Crea la pantalla de registro de otro día. */
-export function createRecordScreen(app, { exerciseId }) {
+/** Crea la pantalla de registro de otro día. `date` (opcional) es la fecha inicial. */
+export function createRecordScreen(app, { exerciseId, date: initialDate }) {
   let exId = exerciseId ?? routineExercises(app.state, 'pecho')[0]?.id ?? app.state.exercises[0]?.id;
-  let date = addDays(app.today(), -1);
+  let date = isISODate(initialDate) && initialDate <= app.today() ? initialDate : addDays(app.today(), -1);
   const back = glassButton({ icon: 'chevron-left', label: 'Volver', onTap: () => app.nav.pop() });
   const scroll = h('div', { class: 'screen-scroll' }, largeTitle('Registro', 'Otro día'));
   const el = h('div', { class: 'screen record-screen has-large-title' }, navBar({ title: 'Registro', left: [back] }), scroll);
