@@ -126,3 +126,8 @@ export function setCardioSettings(s, patch) {
   }
   return s;
 }
+
+/** Racha de cardio: se cuenta como la del gimnasio, pero con los días de cardio. */
+export function cardioStreak(s, today) {
+  return streakInfo({ settings: s.settings, logs: s.cardio }, today);
+}

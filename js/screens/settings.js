@@ -73,7 +73,7 @@ function cardioGroup(app) {
 
   return listGroup({
     header: 'Cardio',
-    footer: 'Opcional: aparece al terminar una rutina y no cuenta para la racha.',
+    footer: 'Opcional: aparece al terminar una rutina y tiene su propia racha, aparte de la del gimnasio.',
     rows: [
       listRow({ title: 'Cardio al terminar', trailing: enabledSwitch }),
       typeRow,

@@ -75,6 +75,37 @@
 .cardio-screen[data-status="ready"] .cardio-goal { display: none; }
 .cardio-check { color: var(--timer); }
 
+/* ---- Racha de cardio (solo al terminar) ---- */
+.cardio-streak {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  width: calc(100% - 2 * var(--page-x));
+  max-width: 360px;
+  padding: var(--s-4) var(--s-2);
+  border-radius: var(--r-card);
+  background: var(--bg-1);
+}
+.cardio-streak-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--t-headline);
+  letter-spacing: var(--tr-headline);
+}
+.cardio-streak-head .icon { color: var(--timer); }
+.cardio-streak .week-strip { gap: 6px; }
+.cardio-streak .week-day.is-done .week-day-dot { background: var(--timer); }
+.cardio-streak-progress {
+  font: var(--t-footnote);
+  letter-spacing: var(--tr-footnote);
+  color: var(--label-2);
+}
+/* Con la racha a la vista el anillo se encoge para que quepa todo. */
+.cardio-screen[data-status="done"] .cardio-ring { width: min(220px, 58vw); }
+
 /* ---- Botones ---- */
 .cardio-dock {
   flex: none;

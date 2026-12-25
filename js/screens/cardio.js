@@ -2,7 +2,8 @@
 import { h, navBar, glassButton, pillButton, pressable, toast, prefersReducedMotion } from '../ui.js';
 import { icon } from '../icons.js';
 import { haptic } from '../haptics.js';
-import { cardioType, cardioOn, saveCardio, deleteCardio } from '../logic.js';
+import { cardioType, cardioOn, saveCardio, deleteCardio, cardioStreak } from '../logic.js';
+import { fromISO, WEEKDAY_INITIALS } from '../util.js';
 import { createRun, elapsedOf, remainingOf, isComplete, pauseRun, resumeRun, loadRun, saveRun, clearRun, formatClock } from '../cardio-timer.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -75,6 +76,40 @@ function createScreenLock(wanted) {
   return { acquire, release };
 }
 
+/** Tarjeta con la racha de cardio y los días de esta semana. */
+function createStreakCard(app) {
+  const title = h('span');
+  const strip = h('div', { class: 'week-strip' });
+  const progress = h('p', { class: 'cardio-streak-progress' });
+  const head = h('div', { class: 'cardio-streak-head' }, icon('flame', 20), title);
+  const el = h('div', { class: 'cardio-streak' }, head, strip, progress);
+
+  function dayCell(done, index, todayIndex) {
+    const cell = h(
+      'div',
+      { class: 'week-day' },
+      h('span', { class: 'week-day-initial', text: WEEKDAY_INITIALS[index] }),
+      h('span', { class: 'week-day-dot' }, done ? icon('check', 16) : null),
+    );
+    cell.classList.toggle('is-done', done);
+    cell.classList.toggle('is-today', index === todayIndex);
+    return cell;
+  }
+
+  function refresh() {
+    const today = app.today();
+    const info = cardioStreak(app.state, today);
+    const todayIndex = (fromISO(today).getDay() + 6) % 7;
+    const weeks = info.weeks === 1 ? 'semana seguida' : 'semanas seguidas';
+    title.textContent = info.weeks > 0 ? `${info.weeks} ${weeks}` : 'Racha de cardio';
+    strip.replaceChildren(...info.weekDays.map((done, i) => dayCell(done, i, todayIndex)));
+    const days = info.goal === 1 ? 'día' : 'días';
+    progress.textContent = `Esta semana: ${info.thisWeekDays} de ${info.goal} ${days}`;
+  }
+
+  return { el, refresh };
+}
+
 /** Crea la pantalla de cardio. */
 export function createCardioScreen(app, { routineId }) {
   const settings = app.state.settings.cardio;
@@ -95,7 +130,8 @@ export function createCardioScreen(app, { routineId }) {
   const check = h('div', { class: 'cardio-check' }, icon('check', 88));
   const savedMinutes = h('div', { class: 'cardio-saved' });
   const center = h('div', { class: 'cardio-center' }, clock, goal, check, savedMinutes);
-  const stage = h('div', { class: 'cardio-stage' }, h('div', { class: 'cardio-ring' }, ring.svg, center));
+  const streak = createStreakCard(app);
+  const stage = h('div', { class: 'cardio-stage' }, h('div', { class: 'cardio-ring' }, ring.svg, center), streak.el);
 
   const actionButton = (tone, onClick) => pressable(h('button', { class: `cardio-action ${tone}`, attrs: { type: 'button' }, onClick }));
   const grayButton = actionButton('cardio-gray', onGray);
@@ -158,6 +194,8 @@ export function createCardioScreen(app, { routineId }) {
     savedMinutes.hidden = !done;
     actions.hidden = done;
     finished.hidden = !done;
+    streak.el.hidden = !done;
+    if (done) streak.refresh();
     grayButton.textContent = status === 'ready' ? 'Completado' : 'Terminar';
     orangeButton.textContent = { ready: 'Empezar', running: 'Pausar', paused: 'Seguir', done: '' }[status];
     paintTime(false);
@@ -198,6 +236,10 @@ export function createCardioScreen(app, { routineId }) {
     check.animate(
       [{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'scale(1)' }],
       { duration: 600, easing },
+    );
+    streak.el.animate(
+      [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'translateY(0)' }],
+      { duration: 500, delay: 200, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'backwards' },
     );
   }
 
