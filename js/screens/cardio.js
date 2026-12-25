@@ -1,8 +1,8 @@
 // cardio.js — pantalla de cardio: cronómetro con anillo (CONTRATO §13).
-import { h, navBar, glassButton, pillButton, pressable, compactStepper, toast, prefersReducedMotion } from '../ui.js';
+import { h, navBar, glassButton, pillButton, pressable, toast, prefersReducedMotion } from '../ui.js';
 import { icon } from '../icons.js';
 import { haptic } from '../haptics.js';
-import { CONFIG, cardioType, cardioOn, saveCardio, deleteCardio } from '../logic.js';
+import { cardioType, cardioOn, saveCardio, deleteCardio } from '../logic.js';
 import { createRun, elapsedOf, remainingOf, isComplete, pauseRun, resumeRun, loadRun, saveRun, clearRun, formatClock } from '../cardio-timer.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -95,20 +95,7 @@ export function createCardioScreen(app, { routineId }) {
   const check = h('div', { class: 'cardio-check' }, icon('check', 88));
   const savedMinutes = h('div', { class: 'cardio-saved' });
   const center = h('div', { class: 'cardio-center' }, clock, goal, check, savedMinutes);
-  const stepper = compactStepper({
-    value: minutes,
-    step: CONFIG.CARDIO_STEP,
-    min: CONFIG.CARDIO_MIN,
-    max: CONFIG.CARDIO_MAX,
-    format: (value) => `${value} min`,
-    ariaName: 'minutos de cardio',
-    onChange: (value) => {
-      minutes = value;
-      render();
-    },
-  });
-  const slot = h('div', { class: 'cardio-slot' }, stepper.el);
-  const stage = h('div', { class: 'cardio-stage' }, h('div', { class: 'cardio-ring' }, ring.svg, center), slot);
+  const stage = h('div', { class: 'cardio-stage' }, h('div', { class: 'cardio-ring' }, ring.svg, center));
 
   const actionButton = (tone, onClick) => pressable(h('button', { class: `cardio-action ${tone}`, attrs: { type: 'button' }, onClick }));
   const grayButton = actionButton('cardio-gray', onGray);
@@ -169,10 +156,9 @@ export function createCardioScreen(app, { routineId }) {
     goal.hidden = done;
     check.hidden = !done;
     savedMinutes.hidden = !done;
-    stepper.el.hidden = status !== 'ready';
     actions.hidden = done;
     finished.hidden = !done;
-    grayButton.textContent = status === 'ready' ? 'Ya hecho' : 'Terminar';
+    grayButton.textContent = status === 'ready' ? 'Apuntar' : 'Terminar';
     orangeButton.textContent = { ready: 'Empezar', running: 'Pausar', paused: 'Seguir', done: '' }[status];
     paintTime(false);
     ring.label(ringText());
@@ -239,7 +225,6 @@ export function createCardioScreen(app, { routineId }) {
     run = null;
     clearRun();
     savedDate = null;
-    stepper.setValue(minutes);
     setStatus('ready');
   }
 

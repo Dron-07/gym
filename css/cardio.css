@@ -72,18 +72,8 @@
   top: calc(50% + 40px);
 }
 /* Antes de empezar, los minutos solo se leen en el reloj (sin repetirlos). */
-.cardio-screen[data-status="ready"] .cardio-goal,
-.cardio-slot .cs-value { display: none; }
+.cardio-screen[data-status="ready"] .cardio-goal { display: none; }
 .cardio-check { color: var(--timer); }
-
-/* Hueco fijo para el stepper: el anillo no salta al cambiar de estado. */
-.cardio-slot {
-  flex: none;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 
 /* ---- Botones ---- */
 .cardio-dock {
