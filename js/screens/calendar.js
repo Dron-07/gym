@@ -123,17 +123,23 @@ export function createCalendarScreen(app) {
     nextButton.disabled = month >= monthOf(app.today());
   }
 
+  /** Las tres fijas, las propias que salgan ese mes y el cardio. */
   function renderLegend() {
+    const seen = new Set();
+    for (const [date, { routineIds }] of activityByDate(app.state)) {
+      if (monthOf(date) === month) routineIds.forEach((id) => seen.add(id));
+    }
+    const shown = app.state.routines.filter((routine) => !routine.custom || seen.has(routine.id));
     const item = (dot, text) => h('span', { class: 'calendar-legend-item' }, dot, text);
     legend.replaceChildren(
-      ...app.state.routines.map((routine) => item(routineDot(routine), routine.short)),
+      ...shown.map((routine) => item(routineDot(routine), routine.short)),
       item(cardioDot(), 'Cardio'),
     );
   }
 
-  function openRecord(exerciseId, date) {
+  function openRecord(exerciseId, date, routineId) {
     haptic('light');
-    app.nav.push(createRecordScreen(app, { exerciseId, date }));
+    app.nav.push(createRecordScreen(app, { exerciseId, date, routineId }));
   }
 
   function routineGroup({ routine, items }, date) {
@@ -141,7 +147,7 @@ export function createCalendarScreen(app) {
       title: exercise.name,
       value: formatSet(log.kg, log.reps),
       trailing: 'chevron',
-      onTap: () => openRecord(exercise.id, date),
+      onTap: () => openRecord(exercise.id, date, routine.id),
     }));
     return listGroup({ header: routine.name, rows });
   }
@@ -242,6 +248,7 @@ export function createCalendarScreen(app) {
     selected = defaultDay();
     haptic('light');
     renderHeader();
+    renderLegend();
     slideTo(buildPage(), delta);
     renderDetail();
     fadeDetail();

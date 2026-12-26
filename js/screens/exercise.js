@@ -6,6 +6,12 @@ import { CONFIG, routineExercises, getExercise, prefill, logOn, lastLogBefore, w
 import { createStockChart } from '../chart.js';
 import { createFinishScreen } from './finish.js';
 
+/** Primer ejercicio de la rutina sin apuntar hoy (el primero si ya están todos). */
+export function firstPending(app, routineId) {
+  const index = routineExercises(app.state, routineId).findIndex((ex) => !logOn(app.state, ex.id, app.today()));
+  return Math.max(0, index);
+}
+
 /** Crea la pantalla de ejercicio. */
 export function createExerciseScreen(app, { routineId, index }) {
   const list = routineExercises(app.state, routineId).map(ex => ex.id);
@@ -59,7 +65,7 @@ export function createExerciseScreen(app, { routineId, index }) {
       if (busy) return;
       busy = true;
       haptic('medium');
-      saveLog(app.state, { exerciseId: ex.id, date: app.today(), kg: kg.getValue(), reps: reps.getValue() });
+      saveLog(app.state, { exerciseId: ex.id, date: app.today(), kg: kg.getValue(), reps: reps.getValue(), routineId });
       app.commit();
       save.replaceChildren(icon('check', 22), h('span', {}, 'Guardado'));
       save.classList.add('is-saved');

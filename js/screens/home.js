@@ -1,11 +1,11 @@
-import { h, pressable, navBar, glassButton, presentSheet, prefersReducedMotion, scrollEdge } from '../ui.js';
+import { h, pressable, navBar, glassButton, emptyState, presentSheet, prefersReducedMotion, scrollEdge } from '../ui.js';
 import { icon } from '../icons.js';
 import { haptic } from '../haptics.js';
 import { formatWeekdayLong, relativeDay, fromISO, WEEKDAY_INITIALS } from '../util.js';
-import { routineStatus, routineExercises, logOn, streakInfo } from '../logic.js';
+import { homeRoutines, routineStatus, routineExercises, streakInfo } from '../logic.js';
 import { createSettingsScreen } from './settings.js';
 import { createRoutineEditorScreen } from './routine-editor.js';
-import { createExerciseScreen } from './exercise.js';
+import { createExerciseScreen, firstPending } from './exercise.js';
 
 /** Crea la pantalla de inicio. */
 export function createHomeScreen(app) {
@@ -18,7 +18,8 @@ export function createHomeScreen(app) {
   // Solo la fecha encima de las rutinas (sin título): se actualiza en refresh().
   const title = h('div', { class: 'large-title-eyebrow home-date' });
   const list = h('div', { class: 'routine-list' });
-  const cards = app.state.routines.map(routine => {
+  let cards = [];
+  function createCard(routine) {
     const name = h('div', { class: 'rc-title' });
     const subtitle = h('div', { class: 'rc-subtitle' });
     const progressBar = h('div', { class: 'rc-progress-bar' });
@@ -28,13 +29,17 @@ export function createHomeScreen(app) {
       haptic('light');
       const exercises = routineExercises(app.state, routine.id);
       if (!exercises.length) { app.nav.push(createRoutineEditorScreen(app, { routineId: routine.id })); return; }
-      let index = exercises.findIndex(ex => !logOn(app.state, ex.id, app.today()));
-      if (index < 0) index = 0;
-      app.nav.push(createExerciseScreen(app, { routineId: routine.id, index }));
+      app.nav.push(createExerciseScreen(app, { routineId: routine.id, index: firstPending(app, routine.id) }));
     });
-    list.append(card);
     return { id: routine.id, card, name, subtitle, progress, progressBar };
-  });
+  }
+  /** Rehace las tarjetas solo si han cambiado las rutinas visibles. */
+  function syncCards(routines) {
+    const same = cards.length === routines.length && cards.every((ref, i) => ref.id === routines[i].id);
+    if (same && list.childElementCount) return;
+    cards = routines.map(createCard);
+    list.replaceChildren(...(cards.length ? cards.map(ref => ref.card) : [emptyState({ title: 'Sin rutinas en inicio', message: 'Muestra alguna desde Ajustes → Rutinas.' })]));
+  }
   scroll.append(title, list);
   el.append(bar, scroll);
   scrollEdge(scroll, el);
@@ -45,9 +50,10 @@ export function createHomeScreen(app) {
     number.textContent = info.weeks;
     streak.classList.toggle('is-zero', info.weeks === 0);
     streak.setAttribute('aria-label', `Racha: ${info.weeks} ${info.weeks === 1 ? 'semana' : 'semanas'}`);
-    cards.forEach(ref => {
-      const routine = app.state.routines.find(r => r.id === ref.id);
-      if (!routine) return;
+    const routines = homeRoutines(app.state);
+    syncCards(routines);
+    cards.forEach((ref, i) => {
+      const routine = routines[i];
       const { total, doneToday, lastDate, doneYesterday } = routineStatus(app.state, ref.id, today);
       const count = `${total} ${total === 1 ? 'ejercicio' : 'ejercicios'}`;
       const text = total === 0 ? 'Sin ejercicios' : doneToday > 0 ? `Hoy · ${doneToday} de ${total}` : doneYesterday ? 'Hecha ayer' : `${count} · ${lastDate ? relativeDay(lastDate, today) : 'Sin registros'}`;

@@ -36,3 +36,14 @@
 .ios-switch:checked { background: var(--green); }
 .ios-switch:checked::after { transform: translateX(20px); }
 .ios-switch:focus-visible { outline: none; }
+
+/* Rutinas propias */
+.dot-chevron { display: flex; align-items: center; gap: var(--s-3); }
+.editor-train { padding: 0 var(--page-x) var(--s-8); }
+.pick-mark { display: grid; place-items: center; color: var(--label-3); }
+[aria-pressed="true"] .pick-mark { color: var(--blue); }
+.color-row { justify-content: space-around; min-height: 60px; }
+.color-option { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+.color-option::before { content: ''; width: 28px; height: 28px; border-radius: 50%; background: currentColor; }
+.color-option::after { content: ''; position: absolute; inset: 3px; border: 2.5px solid currentColor; border-radius: 50%; opacity: 0; transition: opacity var(--dur-fast) ease; }
+.color-option[aria-checked="true"]::after { opacity: 1; }

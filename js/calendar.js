@@ -1,6 +1,6 @@
 // calendar.js — datos del calendario de entrenos (CONTRATO §14.1). Sin DOM.
 // Un mes es una cadena 'AAAA-MM'. Las semanas empiezan en lunes.
-import { getExercise, cardioOn } from './logic.js';
+import { getExercise, logRoutineId, cardioOn } from './logic.js';
 import { fromISO, pad2 } from './util.js';
 
 const MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -49,8 +49,8 @@ export function activityByDate(state) {
     return found.get(date);
   };
   for (const log of state.logs) {
-    const exercise = getExercise(state, log.exerciseId);
-    if (exercise) entry(log.date).routines.add(exercise.routineId);
+    const routineId = logRoutineId(state, log);
+    if (routineId) entry(log.date).routines.add(routineId);
   }
   for (const record of state.cardio) {
     entry(record.date).cardio = true;
@@ -81,6 +81,17 @@ export function monthSummary(state, month) {
   return { workouts, cardio };
 }
 
+/** Ejercicios hechos en una rutina; en las propias, en el orden que les dio el usuario. */
+function routineItems(state, routine, items) {
+  const own = items.filter((item) => logRoutineId(state, item.log) === routine.id);
+  if (!routine.custom) return own;
+  const position = ({ exercise }) => {
+    const index = routine.exerciseIds.indexOf(exercise.id);
+    return index < 0 ? Infinity : index;
+  };
+  return own.sort((a, b) => (position(a) === position(b) ? 0 : position(a) - position(b)));
+}
+
 /** Lo hecho un día: ejercicios agrupados por rutina y el cardio. */
 export function dayDetail(state, date) {
   const items = state.logs
@@ -89,7 +100,7 @@ export function dayDetail(state, date) {
     .filter((item) => item.exercise)
     .sort((a, b) => a.exercise.order - b.exercise.order || a.exercise.name.localeCompare(b.exercise.name, 'es'));
   const routines = state.routines
-    .map((routine) => ({ routine, items: items.filter((item) => item.exercise.routineId === routine.id) }))
+    .map((routine) => ({ routine, items: routineItems(state, routine, items) }))
     .filter((group) => group.items.length);
   return { routines, cardio: cardioOn(state, date) };
 }

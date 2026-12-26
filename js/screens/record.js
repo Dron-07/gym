@@ -4,8 +4,16 @@ import { haptic } from '../haptics.js';
 import { icon } from '../icons.js';
 import { h, navBar, glassButton, largeTitle, listGroup, listRow, bigStepper, pillButton, scrollEdge, emptyState, alertDialog, toast } from '../ui.js';
 
-/** Crea la pantalla de registro de otro día. `date` (opcional) es la fecha inicial. */
-export function createRecordScreen(app, { exerciseId, date: initialDate }) {
+/** Ejercicios que se ofrecen en cada rutina; en las propias, también los creados en ella. */
+function recordExercises(state, routine) {
+  const active = routineExercises(state, routine.id);
+  if (!routine.custom) return [...active, ...archivedExercises(state, routine.id)];
+  const own = state.exercises.filter((ex) => ex.routineId === routine.id && !active.includes(ex));
+  return [...active, ...own];
+}
+
+/** Crea la pantalla de registro de otro día. `date` (opcional) es la fecha inicial y `routineId`, la rutina. */
+export function createRecordScreen(app, { exerciseId, date: initialDate, routineId: initialRoutine }) {
   let exId = exerciseId ?? routineExercises(app.state, 'pecho')[0]?.id ?? app.state.exercises[0]?.id;
   let date = isISODate(initialDate) && initialDate <= app.today() ? initialDate : addDays(app.today(), -1);
   const back = glassButton({ icon: 'chevron-left', label: 'Volver', onTap: () => app.nav.pop() });
@@ -19,12 +27,19 @@ export function createRecordScreen(app, { exerciseId, date: initialDate }) {
   }
 
   const select = h('select', { class: 'row-select', attrs: { 'aria-label': 'Ejercicio' } });
+  // Un ejercicio puede salir en varias rutinas: el valor lleva las dos cosas.
+  const optionValue = (routine, ex) => JSON.stringify([routine, ex]);
+  const values = new Set();
   for (const routine of app.state.routines) {
-    const exercises = [...routineExercises(app.state, routine.id), ...archivedExercises(app.state, routine.id)];
-    const options = exercises.map((ex) => h('option', { attrs: { value: ex.id }, text: ex.archived ? `${ex.name} (archivado)` : ex.name }));
+    const exercises = recordExercises(app.state, routine);
+    if (!exercises.length) continue;
+    for (const ex of exercises) values.add(optionValue(routine.id, ex.id));
+    const options = exercises.map((ex) => h('option', { attrs: { value: optionValue(routine.id, ex.id) }, text: ex.archived ? `${ex.name} (archivado)` : ex.name }));
     select.append(h('optgroup', { attrs: { label: routine.name } }, options));
   }
-  select.value = exId;
+  let routineId = initialRoutine;
+  if (!values.has(optionValue(routineId, exId))) routineId = getExercise(app.state, exId).routineId;
+  select.value = optionValue(routineId, exId);
   const dateInput = h('input', { class: 'row-date', attrs: { type: 'date', max: app.today(), 'aria-label': 'Fecha' } });
   dateInput.value = date;
   const status = h('p', { class: 'record-status' });
@@ -45,7 +60,7 @@ export function createRecordScreen(app, { exerciseId, date: initialDate }) {
     history
   );
   select.addEventListener('change', () => {
-    exId = select.value;
+    [routineId, exId] = JSON.parse(select.value);
     refresh(true);
   });
   dateInput.addEventListener('change', () => {
@@ -88,7 +103,7 @@ export function createRecordScreen(app, { exerciseId, date: initialDate }) {
   function onSave() {
     try {
       const wasExisting = !!logOn(app.state, exId, date);
-      saveLog(app.state, { exerciseId: exId, date, kg: kg.getValue(), reps: reps.getValue() });
+      saveLog(app.state, { exerciseId: exId, date, kg: kg.getValue(), reps: reps.getValue(), routineId });
       app.commit();
       haptic('medium');
       toast(wasExisting ? 'Registro corregido' : 'Registro añadido');

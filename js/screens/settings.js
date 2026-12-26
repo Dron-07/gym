@@ -1,9 +1,10 @@
-import { CONFIG, CARDIO_TYPES, cardioType, routineExercises, setCardioSettings, setWeeklyGoal } from '../logic.js';
+import { CONFIG, CARDIO_TYPES, cardioType, listRoutines, routineExercises, setCardioSettings, setWeeklyGoal } from '../logic.js';
 import { exportBackup, importBackup } from '../backup.js';
 import { icon } from '../icons.js';
 import { haptic } from '../haptics.js';
 import { h, navBar, glassButton, largeTitle, listGroup, listRow, compactStepper, presentSheet, scrollEdge, toast } from '../ui.js';
 import { createRoutineEditorScreen } from './routine-editor.js';
+import { openRoutineSheet } from './routine-sheets.js';
 import { createRecordScreen } from './record.js';
 import { createCalendarScreen } from './calendar.js';
 
@@ -92,12 +93,19 @@ export function createSettingsScreen(app) {
   scrollEdge(scroll, screen);
 
   function render() {
-    const routines = app.state.routines.map((routine) => listRow({
+    const openRoutine = (routine) => app.nav.push(createRoutineEditorScreen(app, { routineId: routine.id }));
+    const routines = listRoutines(app.state).map((routine) => listRow({
       leading: h('span', { class: 'routine-dot', style: { background: routine.color } }),
       title: routine.name,
       value: String(routineExercises(app.state, routine.id).length),
       trailing: 'chevron',
-      onTap: () => app.nav.push(createRoutineEditorScreen(app, { routineId: routine.id }))
+      onTap: () => openRoutine(routine)
+    }));
+    routines.push(listRow({
+      leading: leadingIcon('plus'),
+      title: 'Nueva rutina',
+      tone: 'tint',
+      onTap: () => openRoutineSheet(app, { onDone: openRoutine })
     }));
     const goal = compactStepper({
       value: app.state.settings.weeklyGoal,

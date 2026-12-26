@@ -47,6 +47,7 @@ const ICONS = {
   import: [path('M8.5 9.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2h-1.5'), path('M12 3v11.5M8.75 11.25 12 14.5l3.25-3.25')],
   // Tabler Icons (MIT).
   pencil: [path('M4 20h4l10.5-10.5a2.828 2.828 0 1 0-4-4L4 16v4M13.5 6.5l4 4')],
+  'list-check': [path('M3.5 5.5 5 7l2.5-2.5M3.5 11.5 5 13l2.5-2.5M3.5 17.5 5 19l2.5-2.5M11 6h9M11 12h9M11 18h9')],
   calendar: [
     { tag: 'rect', attrs: { x: 3, y: 4.5, width: 18, height: 16.5, rx: 3 } },
     path('M3 10h18M8 2.5v4M16 2.5v4'),
