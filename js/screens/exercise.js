@@ -1,10 +1,11 @@
 import { h, pressable, navBar, glassButton, glassCapsule, bigStepper, pillButton, emptyState, prefersReducedMotion, scrollEdge } from '../ui.js';
 import { icon } from '../icons.js';
 import { haptic } from '../haptics.js';
-import { formatSet, formatDateShort, formatNumber } from '../util.js';
+import { formatLog, formatDateShort, formatNumber } from '../util.js';
 import { CONFIG, routineExercises, getExercise, prefill, logOn, lastLogBefore, weightSuggestion, isStagnant, exerciseLogs, setChartRange, saveLog, setExerciseNote } from '../logic.js';
 import { createStockChart } from '../chart.js';
 import { createFinishScreen } from './finish.js';
+import { createTimedScreen, timedSummary } from './timed.js';
 
 /** Primer ejercicio de la rutina sin apuntar hoy (el primero si ya están todos). */
 export function firstPending(app, routineId) {
@@ -19,6 +20,7 @@ export function createExerciseScreen(app, { routineId, index }) {
   let i = Math.max(0, Math.min(index, n - 1));
   let busy = false;
   let chart;
+  let draft = null; // repes elegidas al abrir el cronómetro, por si se sale sin guardar
   let page;
   const el = h('div', { class: 'screen exercise-screen' });
   const scroll = h('div', { class: 'screen-scroll' });
@@ -41,6 +43,7 @@ export function createExerciseScreen(app, { routineId, index }) {
     const ex = getExercise(app.state, list[i]);
     const today = app.today();
     const pre = prefill(app.state, ex.id, today);
+    if (draft?.id === ex.id) pre.reps = draft.reps;
     const todayLog = logOn(app.state, ex.id, today);
     const last = lastLogBefore(app.state, ex.id, today);
     const sug = weightSuggestion(app.state, ex.id, today);
@@ -59,13 +62,15 @@ export function createExerciseScreen(app, { routineId, index }) {
     saved.hidden = !todayLog;
     const stag = h('p', { class: 'ex-stagnant' }, 'Sin mejora en 3 sesiones');
     stag.hidden = !stagnant;
-    const save = pillButton({ text: todayLog ? 'Actualizar' : 'Guardar', onTap: onSave });
+    const saveText = ex.timed ? 'Completado' : 'Guardar';
+    const save = pillButton({ text: todayLog ? 'Actualizar' : saveText, variant: ex.timed ? 'secondary' : 'primary', onTap: onSave });
     save.classList.add('ex-save');
     function onSave() {
       if (busy) return;
       busy = true;
+      draft = null;
       haptic('medium');
-      saveLog(app.state, { exerciseId: ex.id, date: app.today(), kg: kg.getValue(), reps: reps.getValue(), routineId });
+      saveLog(app.state, { exerciseId: ex.id, date: app.today(), kg: kg.getValue(), reps: reps.getValue(), seconds: ex.timed?.seconds, routineId });
       app.commit();
       save.replaceChildren(icon('check', 22), h('span', {}, 'Guardado'));
       save.classList.add('is-saved');
@@ -77,12 +82,31 @@ export function createExerciseScreen(app, { routineId, index }) {
         else openFinish();
       }, prefersReducedMotion() ? 150 : 450);
     }
+    /** Abre el cronómetro. Al completarse ya ha guardado y la página pasa a la siguiente por debajo. */
+    function onStart() {
+      if (busy) return;
+      haptic('medium');
+      draft = { id: ex.id, reps: reps.getValue() };
+      app.nav.push(createTimedScreen(app, { exerciseId: ex.id, routineId, reps: reps.getValue(), onSaved: afterTimer }));
+    }
+    const controls = ex.timed
+      ? [h('div', { class: 'ex-controls' }, reps.el), h('p', { class: 'ex-timing', text: timedSummary(ex.timed) }), h('div', { class: 'ex-timed-actions' }, save, pillButton({ text: 'Empezar', onTap: onStart }))]
+      : [h('div', { class: 'ex-controls' }, kg.el, reps.el), save];
     chart = createStockChart({ range: app.state.settings.chartRange, onRangeChange: r => { setChartRange(app.state, r); app.commit(); } });
     chart.setData({ logs: exerciseLogs(app.state, ex.id), today }, { animate: true });
     bar.setTitle(ex.name);
     bar.setSubtitle(`${i + 1} de ${n}`);
     prev.disabled = i === 0;
-    return h('div', { class: 'ex-page' }, h('div', { class: 'ex-meta' }, h('p', { class: 'ex-last' }, last ? `Última vez: ${formatSet(last.kg, last.reps)} · ${formatDateShort(last.date)}` : 'Primera vez'), saved, suggestion, stag), h('div', { class: 'ex-controls' }, kg.el, reps.el), save, h('section', { class: 'ex-chart', 'aria-label': 'Gráfica' }, chart.el), noteBox(ex));
+    return h('div', { class: 'ex-page' }, h('div', { class: 'ex-meta' }, h('p', { class: 'ex-last' }, last ? `Última vez: ${formatLog(last)} · ${formatDateShort(last.date)}` : 'Primera vez'), saved, suggestion, stag), controls, h('section', { class: 'ex-chart', 'aria-label': 'Gráfica' }, chart.el), noteBox(ex));
+  }
+  /** Cierra el cronómetro y sigue como al guardar cualquier ejercicio. */
+  async function afterTimer() {
+    draft = null;
+    const last = i === n - 1;
+    const advance = app.state.settings.autoAdvance;
+    if (advance && !last) goTo(i + 1, 1, { slide: false });
+    await app.nav.pop();
+    if (advance && last) openFinish();
   }
   /** Recuadro de nota fija del ejercicio: se escribe directamente y se guarda solo. */
   function noteBox(ex) {
@@ -115,9 +139,9 @@ export function createExerciseScreen(app, { routineId, index }) {
     return box;
   }
 
-  async function goTo(target, dir, fromOffset = 0) {
+  async function goTo(target, dir, { fromOffset = 0, slide = true } = {}) {
     if (busy || target < 0 || target >= n) return;
-    if (target === i) { const nextPage = buildPage(); page.replaceWith(nextPage); page = nextPage; return; }
+    if (target === i || !slide) { i = target; scroll.scrollTop = slide ? scroll.scrollTop : 0; const nextPage = buildPage(); page.replaceWith(nextPage); page = nextPage; return; }
     busy = true;
     scroll.scrollTop = 0;
     const old = page;
@@ -164,7 +188,7 @@ export function createExerciseScreen(app, { routineId, index }) {
     const target = i - Math.sign(dx);
     const offset = gesture.offset;
     page.style.transform = '';
-    if (e.type !== 'pointercancel' && (Math.abs(dx) > pager.clientWidth * 0.25 || Math.abs(velocity) > 0.4) && target >= 0 && target < n && target !== i) { haptic('light'); goTo(target, -Math.sign(dx), offset); }
+    if (e.type !== 'pointercancel' && (Math.abs(dx) > pager.clientWidth * 0.25 || Math.abs(velocity) > 0.4) && target >= 0 && target < n && target !== i) { haptic('light'); goTo(target, -Math.sign(dx), { fromOffset: offset }); }
     else if (!prefersReducedMotion()) page.animate([{ transform: `translateX(${offset}px)` }, { transform: 'translateX(0)' }], { duration: 400, easing: getComputedStyle(el).getPropertyValue('--spring-snappy').trim() });
     gesture = null;
   }

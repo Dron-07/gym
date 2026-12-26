@@ -95,6 +95,22 @@ export function formatSet(kg, reps) {
   return `${formatNumber(kg)}${NBSP}kg ${TIMES} ${reps}`;
 }
 
+/** Segundos en texto: 45 -> '45 s' ; 60 -> '1 min' ; 90 -> '1 min 30 s' */
+export function formatSeconds(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  const parts = [];
+  if (minutes) parts.push(`${minutes}${NBSP}min`);
+  if (rest || !minutes) parts.push(`${rest}${NBSP}s`);
+  return parts.join(NBSP);
+}
+
+/** Registro en texto: los ejercicios por tiempo, '5 × 30 s'; el resto, como `formatSet`. */
+export function formatLog(log) {
+  if (log.seconds) return `${log.reps} ${TIMES} ${formatSeconds(log.seconds)}`;
+  return formatSet(log.kg, log.reps);
+}
+
 export function formatReps(reps) {
   return `${reps}${NBSP}${reps === 1 ? 'repe' : 'repes'}`;
 }

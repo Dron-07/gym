@@ -1,5 +1,5 @@
-import { CONFIG, getExercise, getRoutine, addExercise, updateExercise, setArchived, deleteExercise, routineExercises, setRoutineExercises } from '../logic.js';
-import { formatNumber } from '../util.js';
+import { CONFIG, getExercise, getRoutine, addExercise, updateExercise, setArchived, deleteExercise, routineExercises, setRoutineExercises, cleanTimed, hasWeights, exerciseLogs } from '../logic.js';
+import { formatNumber, formatSeconds } from '../util.js';
 import { h, listGroup, listRow, segmented, compactStepper, presentSheet, alertDialog, toast } from '../ui.js';
 
 /** Abre el formulario de un ejercicio. */
@@ -16,6 +16,37 @@ export function openExerciseSheet(app, { exerciseId, routineId, onDone }) {
   const routineControl = segmented({ options: app.state.routines.filter(r => !r.custom).map(r => ({ value: r.id, label: r.short })), value: selRoutine, ariaLabel: 'Rutina', onChange: v => { selRoutine = v; } });
   const stepControl = segmented({ options: CONFIG.KG_STEPS.map(v => ({ value: v, label: formatNumber(v) })), value: selStep, ariaLabel: 'Paso de peso', onChange: v => { selStep = v; } });
   const capControl = compactStepper({ value: cap, step: 1, min: 1, max: 100, format: v => String(v), ariaName: 'repeticiones del aviso', onChange: v => { cap = v; } });
+
+  // Con peso o por tiempo. Si ya hay pesos apuntados no se puede cambiar y no se ofrece.
+  let isTimed = !!initial.timed;
+  const timed = cleanTimed(initial.timed);
+  const canChangeKind = isNew || !hasWeights(app.state, exerciseId);
+  const kindControl = segmented({ options: [{ value: false, label: 'Con peso' }, { value: true, label: 'Por tiempo' }], value: isTimed, ariaLabel: 'Tipo de ejercicio', onChange: v => { isTimed = v; updateKind(); } });
+  const timedStepper = (key, options) => compactStepper({ value: timed[key], onChange: v => { timed[key] = v; }, ...options }).el;
+  const seconds = timedStepper('seconds', { step: CONFIG.HOLD_STEP, min: CONFIG.HOLD_MIN, max: CONFIG.HOLD_MAX, format: formatSeconds, ariaName: 'duración de cada repe' });
+  const rest = timedStepper('rest', { step: 1, min: 0, max: CONFIG.REST_MAX, format: formatSeconds, ariaName: 'tiempo para colocarte' });
+  const firstReps = timedStepper('reps', { step: 1, min: 1, max: CONFIG.REPS_MAX, format: v => String(v), ariaName: 'repeticiones para empezar' });
+  // Con historial mandan las últimas repes que hiciste.
+  const hasLogs = !isNew && exerciseLogs(app.state, exerciseId).length > 0;
+  const weightGroups = [
+    listGroup({ header: 'Paso de peso', footer: 'Lo que suma o resta cada toque de + y − en el peso.', rows: [h('div', { class: 'row row-control' }, stepControl.el)] }),
+    listGroup({ header: 'Aviso de subir peso', footer: 'Al llegar a estas repeticiones te sugeriremos subir un paso de peso.', rows: [listRow({ title: 'Repeticiones', trailing: capControl.el })] })
+  ];
+  const timedGroup = listGroup({
+    header: 'Cronómetro',
+    footer: `Para colocarte: el tiempo antes de cada repe, también de la primera.${hasLogs ? '' : ' Las repeticiones son las del primer día; luego la app recuerda las últimas.'}`,
+    rows: [
+      listRow({ title: 'Cada repe', trailing: seconds }),
+      listRow({ title: 'Para colocarte', trailing: rest }),
+      !hasLogs && listRow({ title: 'Repeticiones', trailing: firstReps })
+    ]
+  });
+  function updateKind() {
+    for (const group of weightGroups) group.hidden = isTimed;
+    timedGroup.hidden = !isTimed;
+  }
+  updateKind();
+
   async function onArchiveToggle() {
     const archived = getExercise(app.state, exerciseId)?.archived;
     if (!archived) {
@@ -66,8 +97,9 @@ export function openExerciseSheet(app, { exerciseId, routineId, onDone }) {
   const content = h('div', { class: 'exercise-form' },
     listGroup({ header: 'Nombre', rows: [h('div', { class: 'row' }, input)] }),
     !inCustom && listGroup({ header: 'Rutina', rows: [h('div', { class: 'row row-control' }, routineControl.el)] }),
-    listGroup({ header: 'Paso de peso', footer: 'Lo que suma o resta cada toque de + y − en el peso.', rows: [h('div', { class: 'row row-control' }, stepControl.el)] }),
-    listGroup({ header: 'Aviso de subir peso', footer: 'Al llegar a estas repeticiones te sugeriremos subir un paso de peso.', rows: [listRow({ title: 'Repeticiones', trailing: capControl.el })] }),
+    canChangeKind && listGroup({ header: 'Tipo', rows: [h('div', { class: 'row row-control' }, kindControl.el)] }),
+    weightGroups,
+    timedGroup,
     !isNew && listGroup({ rows: dangerRows() }));
   const sheet = presentSheet({ title: isNew ? 'Nuevo ejercicio' : 'Editar ejercicio', confirmText: 'Guardar', content, onConfirm: () => {
     const name = input.value.trim();
@@ -76,7 +108,7 @@ export function openExerciseSheet(app, { exerciseId, routineId, onDone }) {
       return false;
     }
     try {
-      const values = { name, step: selStep, repCap: cap };
+      const values = { name, step: selStep, repCap: cap, timed: isTimed ? timed : null };
       if (isNew || !inCustom) values.routineId = selRoutine;
       if (isNew) addExercise(app.state, values);
       else updateExercise(app.state, exerciseId, values);

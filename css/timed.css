@@ -1,0 +1,50 @@
+/* timed.css — ejercicios por tiempo (CONTRATO §16). El cronómetro reutiliza cardio.css con el
+   color de la rutina en --timer. */
+
+/* ---- Página del ejercicio ---- */
+.ex-timing {
+  padding: var(--s-3) 0 0;
+  text-align: center;
+  font: var(--t-footnote);
+  letter-spacing: var(--tr-footnote);
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+.ex-timed-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+}
+.ex-timed-actions .pill-btn.ex-save { margin-top: 0; }
+
+/* ---- Cronómetro ---- */
+.timed-screen { --timer-bg: color-mix(in srgb, var(--timer) 22%, var(--bg)); }
+.timed-screen .cardio-progress { transition: stroke var(--dur-fast) ease; }
+.timed-screen .cardio-progress.is-smooth { transition: stroke-dashoffset 100ms linear, stroke var(--dur-fast) ease; }
+/* Al colocarse el anillo va en gris: de lejos se distingue de aguantar. */
+.timed-screen[data-phase="rest"] .cardio-progress { stroke: var(--label-2); }
+.timed-screen[data-status="done"] .cardio-ring { width: min(280px, 74vw); }
+
+.timed-marks {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  height: 6px;
+  width: min(280px, 74vw);
+}
+.timed-mark {
+  flex: 1;
+  max-width: 40px;
+  border-radius: 3px;
+  background: var(--fill-3);
+  transition: background var(--dur-fast) ease;
+}
+.timed-mark.is-current { background: color-mix(in srgb, var(--timer) 45%, transparent); }
+.timed-mark.is-done { background: var(--timer); }
+
+@media (prefers-reduced-motion: reduce) {
+  .timed-screen .cardio-progress,
+  .timed-screen .cardio-progress.is-smooth,
+  .timed-mark { transition: none; }
+}

@@ -1,7 +1,7 @@
 import { h, pressable, navBar, glassButton, listGroup, listRow, pillButton, toast, prefersReducedMotion, scrollEdge } from '../ui.js';
 import { icon } from '../icons.js';
 import { haptic } from '../haptics.js';
-import { formatSet } from '../util.js';
+import { formatLog } from '../util.js';
 import { getRoutine, routineExercises, logOn, cardioOn, cardioType } from '../logic.js';
 import { loadRun, remainingOf, formatClock } from '../cardio-timer.js';
 import { createCardioScreen } from './cardio.js';
@@ -53,7 +53,7 @@ export function createFinishScreen(app, { routineId, onPick }) {
   list.forEach((ex, index) => {
     const log = logOn(app.state, ex.id, today);
     const leading = h('span', { class: log ? 'leading-done' : 'leading-pending' }, icon(log ? 'check-circle' : 'circle', 24));
-    const row = listRow({ leading, title: ex.name, value: log ? formatSet(log.kg, log.reps) : undefined, trailing: 'chevron', onTap: () => pick(index) });
+    const row = listRow({ leading, title: ex.name, value: log ? formatLog(log) : undefined, trailing: 'chevron', onTap: () => pick(index) });
     (log ? saved : pending).push(row);
   });
   const done = saved.length;

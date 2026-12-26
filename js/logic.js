@@ -4,9 +4,17 @@ export const CONFIG = { WEEKLY_GOAL_DEFAULT: 3, REP_CAP_DEFAULT: 10, STAGNATION_
   CARDIO_MIN: 5,
   CARDIO_MAX: 120,
   CARDIO_STEP: 5,
-  CARDIO_MINUTES_DEFAULT: 15
+  CARDIO_MINUTES_DEFAULT: 15,
+  // Ejercicios por tiempo, en segundos.
+  HOLD_MIN: 5,
+  HOLD_MAX: 600,
+  HOLD_STEP: 5,
+  REST_MAX: 120,
+  TIMED_DEFAULT: { seconds: 30, rest: 10, reps: 5 }
 };
-const better = (a, b) => a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
+/** Con el mismo peso gana quien hace más repes o, en los ejercicios por tiempo, más segundos en total. */
+const effort = (log) => log.reps * (log.seconds ?? 1);
+const better = (a, b) => a.kg > b.kg || (a.kg === b.kg && effort(a) > effort(b));
 const renumber = (s, r) => s.exercises.filter(e => e.routineId === r).sort((a, b) => a.order - b.order).forEach((e, i) => { e.order = i; });
 const maxOrder = (s, r, except) => Math.max(-1, ...s.exercises.filter(e => e.routineId === r && e !== except).map(e => e.order));
 const cap = n => Number.isFinite(n) ? clamp(Math.round(n), 1, 100) : CONFIG.REP_CAP_DEFAULT;
@@ -32,7 +40,7 @@ export const logOn = (s, id, d) => s.logs.find(l => l.exerciseId === id && l.dat
 /** Busca el registro anterior. */
 export const lastLogBefore = (s, id, d) => exerciseLogs(s, id).filter(l => l.date < d).at(-1) ?? null;
 /** Calcula valores iniciales. */
-export function prefill(s, id, today) { const l = logOn(s, id, today); if (l) return { kg: l.kg, reps: l.reps, source: 'today' }; const p = lastLogBefore(s, id, today); return p ? { kg: p.kg, reps: p.reps, source: 'last' } : { kg: CONFIG.DEFAULT_KG, reps: CONFIG.DEFAULT_REPS, source: 'default' }; }
+export function prefill(s, id, today) { const l = logOn(s, id, today); if (l) return { kg: l.kg, reps: l.reps, source: 'today' }; const p = lastLogBefore(s, id, today); return p ? { kg: p.kg, reps: p.reps, source: 'last' } : { kg: CONFIG.DEFAULT_KG, reps: getExercise(s, id)?.timed?.reps ?? CONFIG.DEFAULT_REPS, source: 'default' }; }
 /** Calcula la racha semanal. */
 export function streakInfo(s, today) { const goal = s.settings.weeklyGoal, dates = new Set(s.logs.filter(l => l.date <= today).map(l => l.date)), count = new Map(); for (const d of dates) { const w = weekStartISO(d); count.set(w, (count.get(w) ?? 0) + 1); } const thisWeek = weekStartISO(today), thisWeekDays = count.get(thisWeek) ?? 0, thisWeekMet = thisWeekDays >= goal; let weeks = 0, w = addDays(thisWeek, -7); while ((count.get(w) ?? 0) >= goal) { weeks++; w = addDays(w, -7); } if (thisWeekMet) weeks++; return { weeks, goal, thisWeekDays, thisWeekMet, weekDays: Array.from({ length: 7 }, (_, i) => dates.has(addDays(thisWeek, i))) }; }
 /** Resume una rutina. */
@@ -49,15 +57,18 @@ export function routineStatus(s, r, today) {
   };
 }
 /** Sugiere el siguiente peso. */
-export function weightSuggestion(s, id, today) { const e = getExercise(s, id), l = lastLogBefore(s, id, today); return e && l && l.reps >= e.repCap ? { fromKg: l.kg, toKg: Math.min(CONFIG.KG_MAX, round2(l.kg + e.step)), reps: l.reps, cap: e.repCap } : null; }
+export function weightSuggestion(s, id, today) { const e = getExercise(s, id), l = lastLogBefore(s, id, today); return e && !e.timed && l && l.reps >= e.repCap ? { fromKg: l.kg, toKg: Math.min(CONFIG.KG_MAX, round2(l.kg + e.step)), reps: l.reps, cap: e.repCap } : null; }
 /** Detecta estancamiento. */
 export function isStagnant(s, id) { const logs = exerciseLogs(s, id), n = CONFIG.STAGNATION_SESSIONS; if (logs.length < n + 1) return false; const best = logs.slice(0, -n).reduce((b, l) => better(l, b) ? l : b); return !logs.slice(-n).some(l => better(l, best)); }
-/** Guarda o sustituye un registro. `routineId` solo se anota si es una rutina propia; al corregir se conserva la original. */
-export function saveLog(s, { exerciseId, date, kg, reps, routineId, now }) { if (!getExercise(s, exerciseId)) throw new Error('Ejercicio no encontrado.'); if (!isISODate(date)) throw new Error('Fecha no válida.'); if (!Number.isFinite(kg) || !Number.isFinite(reps)) throw new Error('Valores no válidos.'); kg = round2(clamp(kg, 0, CONFIG.KG_MAX)); reps = clamp(Math.round(reps), 1, CONFIG.REPS_MAX); const savedAt = now ?? Date.now(), old = logOn(s, exerciseId, date); if (old) Object.assign(old, { kg, reps, savedAt }); else s.logs.push({ exerciseId, date, kg, reps, savedAt, ...(getRoutine(s, routineId)?.custom ? { routineId } : {}) }); s.logs.sort((a, b) => a.date.localeCompare(b.date) || a.exerciseId.localeCompare(b.exerciseId)); return s; }
+/**
+ * Guarda o sustituye un registro. `routineId` solo se anota si es una rutina propia; al corregir se
+ * conserva la original. En un ejercicio por tiempo no hay peso y se anota lo que duraba cada repe.
+ */
+export function saveLog(s, { exerciseId, date, kg, reps, seconds, routineId, now }) { const exercise = getExercise(s, exerciseId); if (!exercise) throw new Error('Ejercicio no encontrado.'); if (exercise.timed) kg = 0; if (!isISODate(date)) throw new Error('Fecha no válida.'); if (!Number.isFinite(kg) || !Number.isFinite(reps)) throw new Error('Valores no válidos.'); kg = round2(clamp(kg, 0, CONFIG.KG_MAX)); reps = clamp(Math.round(reps), 1, CONFIG.REPS_MAX); const savedAt = now ?? Date.now(), old = logOn(s, exerciseId, date), log = old ?? { exerciseId, date, ...(getRoutine(s, routineId)?.custom ? { routineId } : {}) }; Object.assign(log, { kg, reps, savedAt }); if (exercise.timed) log.seconds = holdSeconds(seconds ?? log.seconds ?? exercise.timed.seconds); else delete log.seconds; if (!old) s.logs.push(log); s.logs.sort((a, b) => a.date.localeCompare(b.date) || a.exerciseId.localeCompare(b.exerciseId)); return s; }
 /** Elimina un registro. */
 export function deleteLog(s, id, date) { s.logs = s.logs.filter(l => l.exerciseId !== id || l.date !== date); return s; }
 /** Añade un ejercicio. */
-export function addExercise(s, { name, routineId, step, repCap }) { name = String(name ?? '').trim(); if (!name) throw new Error('Escribe un nombre.'); if (!getRoutine(s, routineId)) throw new Error('Rutina no válida.'); let id; do { id = uid('ex'); } while (getExercise(s, id)); const e = { id, name, routineId, order: maxOrder(s, routineId) + 1, step: CONFIG.KG_STEPS.includes(step) ? step : 2.5, repCap: cap(repCap), archived: false, note: '' }; s.exercises.push(e); getRoutine(s, routineId).exerciseIds?.push(id); return e; }
+export function addExercise(s, { name, routineId, step, repCap, timed }) { name = String(name ?? '').trim(); if (!name) throw new Error('Escribe un nombre.'); if (!getRoutine(s, routineId)) throw new Error('Rutina no válida.'); let id; do { id = uid('ex'); } while (getExercise(s, id)); const e = { id, name, routineId, order: maxOrder(s, routineId) + 1, step: CONFIG.KG_STEPS.includes(step) ? step : 2.5, repCap: cap(repCap), archived: false, note: '', ...(timed ? { timed: cleanTimed(timed) } : {}) }; s.exercises.push(e); getRoutine(s, routineId).exerciseIds?.push(id); return e; }
 /** Actualiza un ejercicio. */
 /** Guarda la nota fija de un ejercicio (máquina, agarre, ajustes…). */
 export function setExerciseNote(s, id, text) {
@@ -67,7 +78,7 @@ export function setExerciseNote(s, id, text) {
   return s;
 }
 
-export function updateExercise(s, id, patch) { const e = getExercise(s, id); if (!e) throw new Error('Ejercicio no encontrado.'); const name = 'name' in patch ? String(patch.name ?? '').trim() : e.name; if (!name) throw new Error('Escribe un nombre.'); if ('routineId' in patch && !getRoutine(s, patch.routineId)) throw new Error('Rutina no válida.'); e.name = name; if ('step' in patch) e.step = CONFIG.KG_STEPS.includes(patch.step) ? patch.step : 2.5; if ('repCap' in patch) e.repCap = cap(patch.repCap); if ('routineId' in patch && patch.routineId !== e.routineId) { const old = e.routineId; e.routineId = patch.routineId; e.order = maxOrder(s, e.routineId, e) + 1; renumber(s, old); renumber(s, e.routineId); } return s; }
+export function updateExercise(s, id, patch) { const e = getExercise(s, id); if (!e) throw new Error('Ejercicio no encontrado.'); const name = 'name' in patch ? String(patch.name ?? '').trim() : e.name; if (!name) throw new Error('Escribe un nombre.'); if ('routineId' in patch && !getRoutine(s, patch.routineId)) throw new Error('Rutina no válida.'); if (patch.timed && hasWeights(s, id)) throw new Error('Este ejercicio ya tiene pesos guardados.'); e.name = name; if ('step' in patch) e.step = CONFIG.KG_STEPS.includes(patch.step) ? patch.step : 2.5; if ('repCap' in patch) e.repCap = cap(patch.repCap); if ('timed' in patch) setTimed(s, e, patch.timed); if ('routineId' in patch && patch.routineId !== e.routineId) { const old = e.routineId; e.routineId = patch.routineId; e.order = maxOrder(s, e.routineId, e) + 1; renumber(s, old); renumber(s, e.routineId); } return s; }
 /** Cambia el archivo de un ejercicio. */
 /** Elimina un ejercicio y todo su historial. No se puede deshacer. */
 export function deleteExercise(s, id) {
@@ -87,6 +98,32 @@ export function reorderExercises(s, r, ids) { if (getRoutine(s, r)?.custom) retu
 export function setWeeklyGoal(s, n) { if (Number.isFinite(n)) s.settings.weeklyGoal = clamp(Math.round(n), 1, 7); return s; }
 /** Cambia el rango de la gráfica. */
 export function setChartRange(s, range) { if (RANGES.includes(range)) s.settings.chartRange = range; return s; }
+
+// ---------------------------------------------------------------- Ejercicios por tiempo
+
+const whole = (n, min, max, fallback) => (Number.isFinite(n) ? clamp(Math.round(n), min, max) : fallback);
+const holdSeconds = (n) => whole(n, CONFIG.HOLD_MIN, CONFIG.HOLD_MAX, CONFIG.TIMED_DEFAULT.seconds);
+
+/**
+ * Ajustes válidos de un ejercicio por tiempo: `seconds` dura cada repe, `rest` hay para colocarse
+ * antes de cada una y `reps` es el número de repes con el que se empieza.
+ */
+export function cleanTimed({ seconds, rest, reps } = {}) {
+  const base = CONFIG.TIMED_DEFAULT;
+  return {
+    seconds: holdSeconds(seconds),
+    rest: whole(rest, 0, CONFIG.REST_MAX, base.rest),
+    reps: whole(reps, 1, CONFIG.REPS_MAX, base.reps)
+  };
+}
+
+/** Indica si un ejercicio tiene algún peso apuntado (entonces no puede pasar a ser por tiempo). */
+export const hasWeights = (s, id) => s.logs.some((l) => l.exerciseId === id && l.kg > 0);
+
+function setTimed(s, exercise, timed) {
+  if (timed) exercise.timed = cleanTimed(timed);
+  else delete exercise.timed;
+}
 
 // ---------------------------------------------------------------- Rutinas propias
 

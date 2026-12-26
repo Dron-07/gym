@@ -6,6 +6,7 @@ import { h, navBar, glassButton, largeTitle, listGroup, listRow, pillButton, emp
 import { openExerciseSheet } from './exercise-sheet.js';
 import { openRoutineSheet, openExercisePicker } from './routine-sheets.js';
 import { createExerciseScreen, firstPending } from './exercise.js';
+import { timedSummary } from './timed.js';
 
 /** Crea la pantalla de edición de una rutina. */
 export function createRoutineEditorScreen(app, { routineId }) {
@@ -18,7 +19,7 @@ export function createRoutineEditorScreen(app, { routineId }) {
   function makeRow(ex, idx, list) {
     const main = h('button', { class: 'reorder-main', attrs: { type: 'button' }, onClick: () => openExerciseSheet(app, { exerciseId: ex.id, routineId, onDone: render }) },
       h('span', { class: 'order-num', text: String(idx + 1) }),
-      h('div', { class: 'row-text' }, h('div', { class: 'row-title', text: ex.name }), h('div', { class: 'row-subtitle', text: `Paso ${formatNumber(ex.step)} kg · Aviso a ${ex.repCap} repes` })));
+      h('div', { class: 'row-text' }, h('div', { class: 'row-title', text: ex.name }), h('div', { class: 'row-subtitle', text: ex.timed ? timedSummary(ex.timed) : `Paso ${formatNumber(ex.step)} kg · Aviso a ${ex.repCap} repes` })));
     main.addEventListener('pointerdown', () => main.classList.add('is-pressed'));
     for (const event of ['pointerup', 'pointercancel', 'pointerleave']) main.addEventListener(event, () => main.classList.remove('is-pressed'));
     const handle = h('button', { class: 'drag-handle', attrs: { type: 'button', 'aria-label': `Mover ${ex.name}` } }, icon('grip', 20));

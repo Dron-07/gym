@@ -1,5 +1,5 @@
 import { RANGES, clamp, round2, isISODate } from './util.js';
-import { CONFIG, CARDIO_TYPES, ROUTINE_COLORS, ROUTINE_NAME_MAX, setCardioSettings } from './logic.js';
+import { CONFIG, CARDIO_TYPES, ROUTINE_COLORS, ROUTINE_NAME_MAX, cleanTimed, setCardioSettings } from './logic.js';
 const NOTE_MAX = 500;
 export const STORAGE_KEY = 'gymlog:v1';
 export const ROUTINES = [
@@ -76,25 +76,28 @@ function normalizeCardioList(list) {
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Un registro por tiempo no lleva peso y dura un número razonable de segundos. */
+const isHold = (log) => log.kg === 0 && Number.isFinite(log.seconds) && Math.round(log.seconds) >= 1 && Math.round(log.seconds) <= CONFIG.HOLD_MAX;
+
 /** Crea el estado inicial. */
-export function defaultState() { return { schema: 1, settings: { weeklyGoal: 3, chartRange: '3M', autoAdvance: true, cardio: defaultCardioSettings() }, routines: routines(), exercises: initial.flatMap((group, i) => group.map(([id, name, step], order) => ({ id, name, routineId: ROUTINES[i].id, order, step, repCap: 10, archived: false, note: '' }))), logs: [], cardio: [] }; }
+export function defaultState() { return { schema: 1, settings: { weeklyGoal: 3, chartRange: '3M', autoAdvance: true, timerSound: true, cardio: defaultCardioSettings() }, routines: routines(), exercises: initial.flatMap((group, i) => group.map(([id, name, step], order) => ({ id, name, routineId: ROUTINES[i].id, order, step, repCap: 10, archived: false, note: '' }))), logs: [], cardio: [] }; }
 /** Valida y normaliza un estado sin modificarlo. */
 export function normalize(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('Archivo no válido: no contiene datos.');
   if (raw.schema !== 1) throw new Error('Archivo no válido: versión desconocida.');
   if (!Array.isArray(raw.exercises)) throw new Error('Archivo no válido: faltan los ejercicios.');
   if (!Array.isArray(raw.logs)) throw new Error('Archivo no válido: faltan los registros.');
-  const settings = { weeklyGoal: Number.isFinite(raw.settings?.weeklyGoal) ? clamp(Math.round(raw.settings.weeklyGoal), 1, 7) : 3, chartRange: RANGES.includes(raw.settings?.chartRange) ? raw.settings.chartRange : '3M', autoAdvance: raw.settings?.autoAdvance !== false };
+  const settings = { weeklyGoal: Number.isFinite(raw.settings?.weeklyGoal) ? clamp(Math.round(raw.settings.weeklyGoal), 1, 7) : 3, chartRange: RANGES.includes(raw.settings?.chartRange) ? raw.settings.chartRange : '3M', autoAdvance: raw.settings?.autoAdvance !== false, timerSound: raw.settings?.timerSound !== false };
   settings.cardio = defaultCardioSettings();
   setCardioSettings({ settings }, raw.settings?.cardio);
   const allRoutines = normalizeRoutines(raw.routines);
   const ids = new Set(), exercises = [];
-  raw.exercises.forEach((e, i) => { if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !e.id || ids.has(e.id) || typeof e.name !== 'string' || !e.name.trim() || !allRoutines.some(r => r.id === e.routineId)) return; ids.add(e.id); exercises.push({ id: e.id, name: e.name.trim(), routineId: e.routineId, order: Number.isFinite(e.order) ? e.order : i, step: CONFIG.KG_STEPS.includes(e.step) ? e.step : 2.5, repCap: Number.isFinite(e.repCap) ? clamp(Math.round(e.repCap), 1, 100) : 10, archived: e.archived === true, note: typeof e.note === 'string' ? e.note.slice(0, NOTE_MAX) : '' }); });
+  raw.exercises.forEach((e, i) => { if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !e.id || ids.has(e.id) || typeof e.name !== 'string' || !e.name.trim() || !allRoutines.some(r => r.id === e.routineId)) return; ids.add(e.id); exercises.push({ id: e.id, name: e.name.trim(), routineId: e.routineId, order: Number.isFinite(e.order) ? e.order : i, step: CONFIG.KG_STEPS.includes(e.step) ? e.step : 2.5, repCap: Number.isFinite(e.repCap) ? clamp(Math.round(e.repCap), 1, 100) : 10, archived: e.archived === true, note: typeof e.note === 'string' ? e.note.slice(0, NOTE_MAX) : '', ...(e.timed && typeof e.timed === 'object' ? { timed: cleanTimed(e.timed) } : {}) }); });
   for (const r of allRoutines) if (r.custom) r.exerciseIds = [...new Set(r.exerciseIds)].filter((id) => ids.has(id));
   const isCustom = (id) => allRoutines.some((r) => r.custom && r.id === id);
   for (const r of allRoutines) exercises.filter(e => e.routineId === r.id).sort((a, b) => a.order - b.order).forEach((e, i) => { e.order = i; });
   const logs = new Map();
-  for (const l of raw.logs) { if (!l || typeof l !== 'object' || !ids.has(l.exerciseId) || !isISODate(l.date) || !Number.isFinite(l.kg) || l.kg < 0 || l.kg > CONFIG.KG_MAX || !Number.isFinite(l.reps) || Math.round(l.reps) < 1 || Math.round(l.reps) > CONFIG.REPS_MAX) continue; const item = { exerciseId: l.exerciseId, date: l.date, kg: round2(l.kg), reps: Math.round(l.reps), savedAt: Number.isFinite(l.savedAt) ? l.savedAt : 0, ...(isCustom(l.routineId) ? { routineId: l.routineId } : {}) }, key = JSON.stringify([l.exerciseId, l.date]), previous = logs.get(key); if (!previous || item.savedAt >= previous.savedAt) logs.set(key, item); }
+  for (const l of raw.logs) { if (!l || typeof l !== 'object' || !ids.has(l.exerciseId) || !isISODate(l.date) || !Number.isFinite(l.kg) || l.kg < 0 || l.kg > CONFIG.KG_MAX || !Number.isFinite(l.reps) || Math.round(l.reps) < 1 || Math.round(l.reps) > CONFIG.REPS_MAX) continue; const item = { exerciseId: l.exerciseId, date: l.date, kg: round2(l.kg), reps: Math.round(l.reps), savedAt: Number.isFinite(l.savedAt) ? l.savedAt : 0, ...(isHold(l) ? { seconds: Math.round(l.seconds) } : {}), ...(isCustom(l.routineId) ? { routineId: l.routineId } : {}) }, key = JSON.stringify([l.exerciseId, l.date]), previous = logs.get(key); if (!previous || item.savedAt >= previous.savedAt) logs.set(key, item); }
   return { schema: 1, settings, routines: allRoutines, exercises, logs: [...logs.values()].sort((a, b) => a.date.localeCompare(b.date) || a.exerciseId.localeCompare(b.exerciseId)), cardio: normalizeCardioList(raw.cardio) };
 }
 /** Carga el estado local. */

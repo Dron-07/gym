@@ -1,4 +1,4 @@
-import { RANGES, RANGE_LABEL, filterByRange, formatNumber, formatSigned, formatPercent, formatDateLong, formatDateShort, clamp, round2, TIMES } from './util.js';
+import { RANGES, RANGE_LABEL, filterByRange, formatNumber, formatSeconds, formatSigned, formatPercent, formatDateLong, formatDateShort, clamp, round2, TIMES } from './util.js';
 import { haptic } from './haptics.js';
 
 let instance = 0;
@@ -54,7 +54,7 @@ export function createStockChart({ range, onRangeChange }) {
     const first = values[0], last = values.at(-1); el.dataset.trend = last - first >= 0 ? 'up' : 'down'; rest(); plot.setAttribute('aria-label', `Evolución de ${metric === 'kg' ? 'peso' : 'repeticiones'}: de ${formatNumber(first)} a ${formatNumber(last)} ${metric === 'kg' ? 'kg' : 'repes'} en ${RANGE_LABEL[range]}`);
     if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const len = line.getTotalLength(); line.animate([{ strokeDasharray: len, strokeDashoffset: len }, { strokeDasharray: len, strokeDashoffset: 0 }], { duration: 450, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }); area.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: 100, easing: 'ease-out', fill: 'backwards' }); header.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 200 }); }
   }
-  function select(e) { const i = clamp(Math.round((e.clientX - plot.getBoundingClientRect().left - 4) / (PW - 8) * (points.length - 1)), 0, points.length - 1); if (i === selected) return; selected = i; const p = points[i], x = 4 + i * (PW - 8) / (points.length - 1); attr(left, { width: x }); attr(right, { x, width: W - x }); attr(cursorLine, { x1: x, x2: x, y1: TOP, y2: BASE }); attr(dot, { cx: x, cy: y(p[metric]) }); num.textContent = formatNumber(p[metric]); unit.textContent = metric === 'kg' ? `kg ${TIMES} ${p.reps}` : 'repes'; date.textContent = formatDateLong(p.date); haptic('light'); }
+  function select(e) { const i = clamp(Math.round((e.clientX - plot.getBoundingClientRect().left - 4) / (PW - 8) * (points.length - 1)), 0, points.length - 1); if (i === selected) return; selected = i; const p = points[i], x = 4 + i * (PW - 8) / (points.length - 1); attr(left, { width: x }); attr(right, { x, width: W - x }); attr(cursorLine, { x1: x, x2: x, y1: TOP, y2: BASE }); attr(dot, { cx: x, cy: y(p[metric]) }); num.textContent = formatNumber(p[metric]); unit.textContent = metric === 'kg' ? `kg ${TIMES} ${p.reps}` : p.seconds ? `repes de ${formatSeconds(p.seconds)}` : 'repes'; date.textContent = formatDateLong(p.date); haptic('light'); }
   function down(e) { if (el.dataset.state !== 'ready' || (e.pointerType === 'mouse' && e.button !== 0) || active !== null) return; e.stopPropagation(); active = e.pointerId; plot.setPointerCapture(e.pointerId); el.classList.add('is-scrubbing'); select(e); }
   function move(e) { if (e.pointerId === active) select(e); }
   function up(e) { if (e.pointerId === active) end(); }

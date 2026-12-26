@@ -1,6 +1,6 @@
 // routine-sheets.js — hojas de las rutinas propias (CONTRATO §15.2).
 import { ROUTINE_COLORS, ROUTINE_NAME_MAX, getRoutine, nextRoutineColor, addRoutine, updateRoutine, routineExercises, setRoutineExercises, exerciseLogs } from '../logic.js';
-import { formatSet } from '../util.js';
+import { formatLog } from '../util.js';
 import { haptic } from '../haptics.js';
 import { icon } from '../icons.js';
 import { h, listGroup, listRow, emptyState, presentSheet, toast } from '../ui.js';
@@ -65,7 +65,7 @@ export function openExercisePicker(app, { routineId, onDone }) {
     const row = listRow({
       leading: mark,
       title: ex.name,
-      value: last ? formatSet(last.kg, last.reps) : undefined,
+      value: last ? formatLog(last) : undefined,
       onTap: () => {
         if (!chosen.delete(ex.id)) chosen.add(ex.id);
         haptic('light');

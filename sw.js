@@ -1,5 +1,5 @@
 // sw.js — funciona sin conexión. Estrategia: red primero y, si falla, caché.
-const CACHE = 'gymlog-v6';
+const CACHE = 'gymlog-v7';
 
 const FILES = [
   './',
@@ -10,6 +10,7 @@ const FILES = [
   'css/chart.css',
   'css/flow.css',
   'css/cardio.css',
+  'css/timed.css',
   'css/calendar.css',
   'css/settings.css',
   'js/app.js',
@@ -22,6 +23,9 @@ const FILES = [
   'js/logic.js',
   'js/chart.js',
   'js/cardio-timer.js',
+  'js/interval-timer.js',
+  'js/timer-ui.js',
+  'js/sound.js',
   'js/calendar.js',
   'js/backup.js',
   'js/screens/home.js',
@@ -33,6 +37,7 @@ const FILES = [
   'js/screens/routine-sheets.js',
   'js/screens/record.js',
   'js/screens/cardio.js',
+  'js/screens/timed.js',
   'js/screens/calendar.js',
   'icons/icon-180.png',
   'icons/icon-192.png',

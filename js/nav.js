@@ -28,6 +28,11 @@ export class Navigator {
     return this.stack[this.stack.length - 1];
   }
 
+  /** Hay una transición o un gesto de volver en curso. */
+  get busy() {
+    return this._busy;
+  }
+
   _prepare(screen, index) {
     screen.el.classList.add('screen');
     screen.el.style.zIndex = String(index + 1);

@@ -1,5 +1,5 @@
 import { CONFIG, getExercise, routineExercises, archivedExercises, exerciseLogs, logOn, lastLogBefore, saveLog, deleteLog } from '../logic.js';
-import { addDays, isISODate, formatSet, formatDateLong } from '../util.js';
+import { addDays, isISODate, formatLog, formatDateLong } from '../util.js';
 import { haptic } from '../haptics.js';
 import { icon } from '../icons.js';
 import { h, navBar, glassButton, largeTitle, listGroup, listRow, bigStepper, pillButton, scrollEdge, emptyState, alertDialog, toast } from '../ui.js';
@@ -76,19 +76,20 @@ export function createRecordScreen(app, { exerciseId, date: initialDate, routine
   function refresh(resetValues) {
     const exercise = getExercise(app.state, exId);
     kg.setStep(exercise.step);
+    kg.el.hidden = !!exercise.timed;
     const existing = logOn(app.state, exId, date);
     if (resetValues) {
-      const values = existing ?? lastLogBefore(app.state, exId, date) ?? { kg: CONFIG.DEFAULT_KG, reps: CONFIG.DEFAULT_REPS };
+      const values = existing ?? lastLogBefore(app.state, exId, date) ?? { kg: CONFIG.DEFAULT_KG, reps: exercise.timed?.reps ?? CONFIG.DEFAULT_REPS };
       kg.setValue(values.kg);
       reps.setValue(values.reps);
     }
-    status.textContent = existing ? `Ya hay un registro ese día: ${formatSet(existing.kg, existing.reps)}. Al guardar se sustituye.` : 'No hay registro ese día.';
+    status.textContent = existing ? `Ya hay un registro ese día: ${formatLog(existing)}. Al guardar se sustituye.` : 'No hay registro ese día.';
     saveBtn.textContent = existing ? 'Corregir' : 'Guardar';
     delBtn.hidden = !existing;
     const logs = exerciseLogs(app.state, exId).reverse();
     const rows = logs.length ? logs.map((log) => listRow({
       title: formatDateLong(log.date),
-      value: formatSet(log.kg, log.reps),
+      value: formatLog(log),
       trailing: log.date === date ? 'check' : null,
       onTap: () => {
         date = log.date;
@@ -119,7 +120,7 @@ export function createRecordScreen(app, { exerciseId, date: initialDate, routine
     if (!existing) return;
     const selected = await alertDialog({
       title: '¿Eliminar este registro?',
-      message: `${exercise.name}, ${formatDateLong(date)}: ${formatSet(existing.kg, existing.reps)}. No se puede deshacer.`,
+      message: `${exercise.name}, ${formatDateLong(date)}: ${formatLog(existing)}. No se puede deshacer.`,
       actions: [{ text: 'Cancelar', style: 'cancel' }, { text: 'Eliminar', style: 'destructive' }]
     });
     if (selected !== 1) return;

@@ -130,15 +130,23 @@ export function createSettingsScreen(app) {
       app.commit();
       haptic('light');
     });
+    const soundSwitch = h('input', { class: 'ios-switch', attrs: { type: 'checkbox', role: 'switch', 'aria-label': 'Sonido del cronómetro' } });
+    soundSwitch.checked = app.state.settings.timerSound;
+    soundSwitch.addEventListener('change', () => {
+      app.state.settings.timerSound = soundSwitch.checked;
+      app.commit();
+      haptic('light');
+    });
     scroll.replaceChildren(
       largeTitle('Ajustes'),
       listGroup({ header: 'Rutinas', rows: routines }),
       listGroup({
         header: 'Entrenamiento',
-        footer: 'Objetivo semanal: días que tienes que entrenar cada semana para mantener la racha. Pasar al siguiente: al guardar un ejercicio, abre el siguiente de la rutina.',
+        footer: 'Objetivo semanal: días que tienes que entrenar cada semana para mantener la racha. Pasar al siguiente: al guardar un ejercicio, abre el siguiente de la rutina. Sonido: avisa de cuándo colocarte, empezar y parar en los ejercicios por tiempo.',
         rows: [
           listRow({ title: 'Objetivo semanal', trailing: goal.el }),
           listRow({ title: 'Pasar al siguiente al guardar', trailing: autoSwitch }),
+          listRow({ title: 'Sonido del cronómetro', trailing: soundSwitch }),
         ]
       }),
       cardioGroup(app),

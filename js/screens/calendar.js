@@ -4,7 +4,7 @@ import { icon } from '../icons.js';
 import { haptic } from '../haptics.js';
 import { cardioType } from '../logic.js';
 import { monthOf, shiftMonth, monthTitle, monthCells, activityByDate, firstMonth, monthSummary, dayDetail } from '../calendar.js';
-import { formatSet, formatWeekdayLong, WEEKDAY_INITIALS } from '../util.js';
+import { formatLog, formatWeekdayLong, WEEKDAY_INITIALS } from '../util.js';
 import { createRecordScreen } from './record.js';
 
 const SLIDE_MS = 350;
@@ -145,7 +145,7 @@ export function createCalendarScreen(app) {
   function routineGroup({ routine, items }, date) {
     const rows = items.map(({ exercise, log }) => listRow({
       title: exercise.name,
-      value: formatSet(log.kg, log.reps),
+      value: formatLog(log),
       trailing: 'chevron',
       onTap: () => openRecord(exercise.id, date, routine.id),
     }));
