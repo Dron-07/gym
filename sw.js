@@ -1,5 +1,5 @@
 // sw.js — funciona sin conexión. Estrategia: red primero y, si falla, caché.
-const CACHE = 'gymlog-v7';
+const CACHE = 'gymlog-v8';
 
 const FILES = [
   './',
